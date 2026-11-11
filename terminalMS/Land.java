@@ -3,21 +3,23 @@ package terminalMS;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import terminalMS.Tile.ANSI;
 import terminalMS.Tile.Content;
 import terminalMS.Tile.State;
 
-public class Land extends HashMap<Pos, Tile> {
+public class Land extends LinkedHashMap<Pos, Tile> {
     static final long LONG_MAX = 9223372036854775807L;
 
     private final long SEED;
 
     private Random random;
-    private List<Pos> keyList = new ArrayList<>();
     private int startMineCount;
     private boolean genCompleted = false;
 
@@ -39,7 +41,6 @@ public class Land extends HashMap<Pos, Tile> {
                 Pos targetPos = new Pos(i, j);
                 Tile targetTile = new Tile(Content.NONE, State.NONE);
                 this.put(targetPos, targetTile);
-                keyList.add(targetPos);
             }
         }
     }
@@ -52,11 +53,8 @@ public class Land extends HashMap<Pos, Tile> {
     }
 
     public void genState() {
-        List<Pos> allPosList = keyList();
-
-        for (int i = 0; i < allPosList.size(); i++) {
-            Pos targetPos = allPosList.get(i);
-            Tile targetTile = getTile(targetPos);
+        for (Pos ePos : keySet()) {
+            Tile targetTile = getTile(ePos);
 
             targetTile.setState(State.HIDE);
         }
@@ -108,17 +106,11 @@ public class Land extends HashMap<Pos, Tile> {
     }
 
     public void genDetec() {
-        List<Pos> allPosList = keyList();
-        for (int i = 0; i < allPosList.size(); i++) {
-            Pos originPos = allPosList.get(i);
-
-            List<Pos> targetPosList = originPos.getAroundEight();
-
-            for (int j = 0; j < targetPosList.size(); j++) {
-                Pos targetPos = targetPosList.get(j);
-
-                if (isIncluded(targetPos) && getTile(originPos).getContent() == Content.MINE) {
-                    getTile(targetPos).setdetec(getTile(targetPos).getdetec() + 1);
+        for (Pos eOriginPos : keySet()) {
+            for (Pos ePos : eOriginPos.getAroundEight()) {
+                Tile targetTile = getTile(ePos);
+                if (isIncluded(ePos) && getTile(eOriginPos).getContent() == Content.MINE) {
+                    targetTile.setdetec(targetTile.getdetec() + 1);
                 }
             }
         }
@@ -144,7 +136,7 @@ public class Land extends HashMap<Pos, Tile> {
     }
 
     public boolean isIncluded(Pos pos) {
-        return keyList().contains(pos);
+        return keySet().contains(pos);
     }
 
     public boolean isGenCompleted() {
@@ -159,12 +151,12 @@ public class Land extends HashMap<Pos, Tile> {
         return this.SEED;
     }
 
-    public List<Pos> getIncludedfrom(List<Pos> rawList) {
+    public List<Pos> getIncludedfrom(List<Pos> posList) {
         List<Pos> list = new ArrayList<>();
-        for (int i = 0; i < rawList.size(); i++) {
-            Pos targetPos = rawList.get(i);
-            if (isIncluded(targetPos)) {
-                list.add(targetPos);
+
+        for (Pos ePos : posList) {
+            if (isIncluded(ePos)) {
+                list.add(ePos);
             }
         }
 
@@ -176,7 +168,11 @@ public class Land extends HashMap<Pos, Tile> {
     }
 
     public List<Pos> keyList() {
-        return this.keyList;
+        List<Pos> keyList = new ArrayList<>();
+        for (Pos ePos : keySet()) {
+            keyList.add(ePos);
+        }
+        return keyList;
     }
 
     public String getAppearance(Pos pos) {
@@ -193,21 +189,13 @@ public class Land extends HashMap<Pos, Tile> {
 
         switch (targetState) {
             case State.HIDE:
-                if (bright) {
-                    color = ANSI.LIGHT_GRAY_BG;
-                } else {
-                    color = ANSI.DIM_LIGHT_GRAY_BG;
-                }
+                color = getHideColor(bright);
 
                 sb.append(color.code()).append(indexX).append(indexY).append(ANSI.RESET.code());
                 break;
 
             case State.NONE:
-                if (bright) {
-                    color = ANSI.LIGHT_GRAY_BG;
-                } else {
-                    color = ANSI.DIM_LIGHT_GRAY_BG;
-                }
+                color = getHideColor(bright);
 
                 sb.append(color.code()).append(indexX).append(indexY).append(ANSI.RESET.code());
                 break;
@@ -227,11 +215,7 @@ public class Land extends HashMap<Pos, Tile> {
                 break;
 
             default: // FLAG, NONE
-                if (bright) {
-                    color = ANSI.LIGHT_GRAY_BG;
-                } else {
-                    color = ANSI.WHITE_BG;
-                }
+                color = getHideColor(bright);
 
                 sb.append(color.code()).append(targetState.getIcon()).append(ANSI.RESET.code());
                 break;
@@ -240,8 +224,19 @@ public class Land extends HashMap<Pos, Tile> {
         return sb.toString();
     }
 
+    public ANSI getHideColor(boolean bright) {
+        if (bright) {
+            return ANSI.LIGHT_GRAY_BG;
+        }
+        return ANSI.DIM_LIGHT_GRAY_BG;
+    }
+
     public void appendScale(StringBuilder sb, int n) {
-        sb.append(ANSI.WHITE_BG.code()).append(ANSI.BLACK.code()).append((char)(n+CommandManager.CHAR_OFFSET)).append(" ").append(ANSI.RESET.code());
+        sb.append(ANSI.WHITE_BG.code())
+          .append(ANSI.BLACK.code())
+          .append(" ")
+          .append((char) (n + CommandManager.CHAR_OFFSET))
+          .append(ANSI.RESET.code());
     }
 
     public void showData() {
@@ -280,9 +275,10 @@ public class Land extends HashMap<Pos, Tile> {
         ar[1] = ar[0];
         ar[2] = allPosList.get(0).y();
         ar[3] = ar[2];
-        for (int i = 1; i < allPosList.size(); i++) {
-            int X = allPosList.get(i).x();
-            int Y = allPosList.get(i).y();
+
+        for (Pos ePos : allPosList) {
+            int X = ePos.x();
+            int Y = ePos.y();
 
             if (X < ar[0])
                 ar[0] = X;
@@ -301,14 +297,12 @@ public class Land extends HashMap<Pos, Tile> {
         return "M:" + count(Content.MINE) + " F:" + count(State.FLAG);
     }
 
-    public int count(Predicate<Tile> condition, List<Pos> posList) {
+    public int count(Predicate<Tile> condition, Set<Pos> posSet) {
         int count = 0;
 
-        for (int i = 0; i < posList.size(); i++) {
-            Pos targetPos = posList.get(i);
-
-            if (isIncluded(targetPos)) {
-                if (condition.test(getTile(targetPos))) {
+        for (Pos ePos : posSet) {
+            if (isIncluded(ePos)) {
+                if (condition.test(getTile(ePos))) {
                     count++;
                 }
             }
@@ -317,7 +311,7 @@ public class Land extends HashMap<Pos, Tile> {
         return count;
     }
 
-    public int count(Tile keyTile, List<Pos> posList) {
+    public int count(Tile keyTile, Set<Pos> posSet) {
         State keyState = keyTile.getState();
         Content keyContent = keyTile.getContent();
 
@@ -331,27 +325,28 @@ public class Land extends HashMap<Pos, Tile> {
             condition = (tile) -> (tile.getContent() == keyContent);
         }
 
-        return count(condition, posList);
+        return count(condition, posSet);
     }
 
-    public int count(State state, List<Pos> posList) {
-        return count((tile) -> (tile.getState() == state), posList);
+    public int count(State state, Set<Pos> posSet) {
+        return count((tile) -> (tile.getState() == state), posSet);
     }
 
     public int count(State state, Pos originPos, int range, boolean includeOrigin) {
-        return count(state, originPos.getAround(range, includeOrigin));
+        Set<Pos> posSet = new HashSet<>(originPos.getAround(range, includeOrigin));
+        return count(state, posSet);
     }
 
     public int count(State state) {
-        return count(state, keyList());
+        return count(state, keySet());
     }
 
-    public int count(Content content, List<Pos> posList) {
-        return count((tile) -> (tile.getContent() == content), posList);
+    public int count(Content content, Set<Pos> posSet) {
+        return count((tile) -> (tile.getContent() == content), posSet);
     }
 
     public int count(Content content) {
-        return count(content, keyList());
+        return count(content, keySet());
     }
 
     public enum Event {
@@ -363,9 +358,8 @@ public class Land extends HashMap<Pos, Tile> {
     public Event getEvent() {
         int openSafe = 0;
 
-        List<Pos> allPosList = keyList();
-        for (int i = 0; i < allPosList.size(); i++) {
-            Tile targetTile = getTile(allPosList.get(i));
+        for (Pos ePos : keySet()) {
+            Tile targetTile = getTile(ePos);
             if (targetTile.getState() == State.OPEN) {
                 switch (targetTile.getContent()) {
                     case Content.MINE:
