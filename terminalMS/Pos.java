@@ -9,9 +9,15 @@ public class Pos extends ArrayList<Integer> {
         this.add(y);
     }
 
-    Pos(Pos originPos ,int dx, int dy) {
-        this.add(originPos.x()+dx);
-        this.add(originPos.y()+dy);
+    Pos(Pos originPos, int dx, int dy) {
+        this(originPos.x()+dx, originPos.y()+dy);
+    }
+
+    Pos(String strOfPos) {
+        this(
+            (int) (strOfPos.charAt(0) - CommandManager.CHAR_OFFSET), 
+            (int) (strOfPos.charAt(1) - CommandManager.CHAR_OFFSET)
+        );
     }
 
     public int x() {
@@ -23,8 +29,8 @@ public class Pos extends ArrayList<Integer> {
     }
 
     public Pos shift(int x, int y) {
-        this.set(0, this.x()+x);
-        this.set(1, this.y()+y);
+        this.set(0, this.x() + x);
+        this.set(1, this.y() + y);
         return this;
     }
 
@@ -45,7 +51,7 @@ public class Pos extends ArrayList<Integer> {
         List<Pos> list = new ArrayList<>();
         for (int i = -range; i <= range; i++) {
             for (int j = -range; j <= range; j++) {
-                if(!includeOrigin && i == 0 && j == 0) {
+                if (!includeOrigin && i == 0 && j == 0) {
                     continue;
                 }
 

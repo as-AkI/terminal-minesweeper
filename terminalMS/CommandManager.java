@@ -2,6 +2,7 @@ package terminalMS;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 public class CommandManager {
 
@@ -15,8 +16,9 @@ public class CommandManager {
         return fixedCommand;
     }
 
-    public void setFixedCommand(Command fixedCommand) {
+    public boolean fixCommand(Command fixedCommand) {
         this.fixedCommand = fixedCommand;
+        return true;
     }
 
     static final int CHAR_OFFSET = 48;
@@ -26,6 +28,7 @@ public class CommandManager {
         FIX,
         OPEN("o"),
         FLAG("f"),
+        DEDUCE("d"),
         INFO,
         END;
 
@@ -34,6 +37,7 @@ public class CommandManager {
         Command(String abbr) {
             this.ABBR = abbr;
         }
+
         Command() {
             this.ABBR = "";
         }
@@ -46,8 +50,8 @@ public class CommandManager {
     public Command convertCommand(String raw) {
         Command[] list = Command.values();
         for (int i = 0; i < list.length; i++) {
-            if (list[i].toString().equalsIgnoreCase(raw) 
-            || list[i].abbr().toString().equalsIgnoreCase(raw)) {
+            if (list[i].toString().equalsIgnoreCase(raw)
+                    || list[i].abbr().toString().equalsIgnoreCase(raw)) {
                 return list[i];
             }
         }
@@ -55,7 +59,7 @@ public class CommandManager {
     }
 
     /** @return if succeeded */
-    public boolean inputCommand(Land land, Sweeper sweeper) {
+    public boolean inputCommand(Sweeper sweeper) {
         try {
             if (this.getFixedCommand() != Command.NONE) {
                 System.out.print(this.getFixedCommand() + " ");
@@ -72,118 +76,64 @@ public class CommandManager {
                         paramList.add(inputList[i]);
                     }
                 }
-            } else {
-                if (this.getFixedCommand() != Command.NONE) {
-                    command = this.getFixedCommand();
-                    for (int i = 0; i < inputList.length; i++) {
-                        paramList.add(inputList[i]);
-                    }
+            } else if (this.getFixedCommand() != Command.NONE) {
+                command = this.getFixedCommand();
+                for (int i = 0; i < inputList.length; i++) {
+                    paramList.add(inputList[i]);
                 }
             }
 
-            switch (command) {
-                case Command.FIX:
-                    return fix(paramList);
-
-                case Command.OPEN:
-                    return open(paramList, land, sweeper);
-
-                case Command.FLAG:
-                    return flag(paramList, land, sweeper);
-
-                case Command.INFO:
-                    return info(paramList, land, sweeper);
-
-                case Command.END:
-                    return end(paramList);
-
-                default:
-                    System.out.println("unknown command!");
-                    return false;
-            }
+            return switch (command) {
+                case Command.FIX -> fix(paramList);
+                case Command.OPEN -> executeAt((pos) -> sweeper.open(pos), command, paramList);
+                case Command.FLAG -> executeAt((pos) -> sweeper.flag(pos), command, paramList);
+                case Command.DEDUCE -> executeAt((pos) -> sweeper.deduce(pos), command, paramList);
+                case Command.INFO -> info(paramList, sweeper);
+                case Command.END -> end(paramList);
+                default -> printCommandErr(paramList);
+            };
         } catch (Exception e) {
             System.err.println(e);
+            return false;
         }
+    }
+
+    public boolean printCommandErr(List<String> paramList) {
+        System.out.println("incorrect command! param: " + paramList);
+        return false;
+    }
+
+    public boolean printCommandErr(Command command) {
+        System.out.println("incorrect " + command + "!");
         return false;
     }
 
     public boolean fix(List<String> paramList) {
-        int paramCount = paramList.size();
-
-        switch (paramCount) {
-            case 0:
-                this.setFixedCommand(Command.NONE);
-                return true;
-
-            case 1:
-                this.setFixedCommand(convertCommand(paramList.get(0)));
-                return true;
-
-            default:
-                System.out.println("incorrect fix!");
-                return false;
-        }
-
+        return switch (paramList.size()) {
+            case 0 -> fixCommand(Command.NONE);
+            case 1 -> fixCommand(convertCommand(paramList.get(0)));
+            default -> printCommandErr(Command.FIX);
+        };
     }
 
-    public boolean open(List<String> paramList, Land land, Sweeper sweeper) {
-        int paramCount = paramList.size();
-
-        switch (paramCount) {
-            case 0:
-                this.setFixedCommand(Command.OPEN);
-                return true;
-
-            case 1:
-                int x = (int) (paramList.get(0).charAt(0) - CHAR_OFFSET);
-                int y = (int) (paramList.get(0).charAt(1) - CHAR_OFFSET);
-                return sweeper.open(new Pos(x, y));
-
-            default:
-                System.out.println("incorrect open!");
-                return false;
-        }
-    }
-
-    public boolean flag(List<String> paramList, Land land, Sweeper sweeper) {
-        int paramCount = paramList.size();
-
-        switch (paramCount) {
-            case 0:
-                this.setFixedCommand(Command.FLAG);
-                return true;
-
-            case 1:
-                int x = (int) (paramList.get(0).charAt(0) - CHAR_OFFSET);
-                int y = (int) (paramList.get(0).charAt(1) - CHAR_OFFSET);
-                return sweeper.flag(new Pos(x, y));
-
-            default:
-                System.out.println("incorrect flag!");
-                return false;
-        }
-    }
-
-    public boolean info(List<String> paramList, Land land, Sweeper sweeper) {
-        int paramCount = paramList.size();
-
-        switch (paramCount) {
-            case 0:
-                return sweeper.info();
-
-            case 1:
-            int x = (int) (paramList.get(0).charAt(0) - CHAR_OFFSET);
-            int y = (int) (paramList.get(0).charAt(1) - CHAR_OFFSET);
-            return sweeper.info(new Pos(x, y));
-
-            default:
-                System.out.println("incorrect info!");
-                return false;
-        }
+    public boolean info(List<String> paramList, Sweeper sweeper) {
+        return switch (paramList.size()) {
+            case 0 -> sweeper.info();
+            case 1 -> sweeper.info(new Pos(paramList.get(0)));
+            default -> printCommandErr(Command.INFO);
+        };
     }
 
     public boolean end(List<String> paramList) {
         System.exit(0);
         return false;
+    }
+
+    public boolean executeAt(Function<Pos, Boolean> execute, Command command, List<String> paramList) {
+        return switch (paramList.size()) {
+            case 0 -> fixCommand(command);
+            case 1 -> execute.apply(new Pos(paramList.get(0)));
+            default -> printCommandErr(command);
+        };
     }
 }

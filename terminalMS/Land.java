@@ -2,7 +2,6 @@ package terminalMS;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,51 +53,47 @@ public class Land extends LinkedHashMap<Pos, Tile> {
 
     public void genState() {
         for (Pos ePos : keySet()) {
-            Tile targetTile = getTile(ePos);
-
-            targetTile.setState(State.HIDE);
+            getTile(ePos).setState(State.HIDE);
         }
     }
 
     public void genContent(List<Integer> contentData) {
-        List<Pos> allPosList = keyList();
-
-        for (int i = 0; i < allPosList.size(); i++) {
-            Pos targetPos = allPosList.get(i);
-            Tile targetTile = getTile(targetPos);
-
-            targetTile.setState(State.HIDE);
-
-            targetTile.setContent(switch (contentData.get(i)) {
+        int i = 0;
+        for (Pos ePos : keySet()) {
+            getTile(ePos)
+            .setState(State.HIDE)
+            .setContent(switch (contentData.get(i)) {
                 case 0 -> Content.SAFE;
                 case 1 -> Content.MINE;
                 default -> Content.NONE;
             });
+
+            i++;
         }
 
     }
 
     public List<Integer> genContentData(Pos startPos) {
-        int mineCount = this.startMineCount;
+        int mCount = this.startMineCount;
         List<Integer> contentData;
-        List<Pos> allPosList = keyList();
-        List<Pos> aroundPosList = getIncludedfrom(startPos.getAround(1, true));
+        List<Pos> aroundPosList = getIncluded(startPos.getAround(1, true));
 
-        int tileCount = keyList().size();
+        int tCount = keySet().size();
 
-        int unknown = tileCount - aroundPosList.size();
+        int uCount = tCount - aroundPosList.size();
 
-        if (unknown < mineCount) {
-            contentData = genComb(tileCount, mineCount);
+        if (uCount < mCount) {
+            contentData = genComb(tCount, mCount);
         } else {
-            contentData = genComb(unknown, mineCount);
+            contentData = genComb(uCount, mCount);
 
-            for (int i = 0; i < allPosList.size(); i++) {
-                Pos targetPos = allPosList.get(i);
-
-                if (aroundPosList.contains(targetPos)) {
+            int i = 0;
+            for (Pos ePos : keySet()) {
+                if (aroundPosList.contains(ePos)) {
                     contentData.add(i, 0);
                 }
+
+                i++;
             }
         }
 
@@ -107,10 +102,9 @@ public class Land extends LinkedHashMap<Pos, Tile> {
 
     public void genDetec() {
         for (Pos eOriginPos : keySet()) {
-            for (Pos ePos : eOriginPos.getAroundEight()) {
-                Tile targetTile = getTile(ePos);
-                if (isIncluded(ePos) && getTile(eOriginPos).getContent() == Content.MINE) {
-                    targetTile.setdetec(targetTile.getdetec() + 1);
+            for (Pos ePos : getIncluded(eOriginPos.getAroundEight())) {
+                if (getTile(eOriginPos).getContent() == Content.MINE) {
+                    getTile(ePos).addDetec();
                 }
             }
         }
@@ -151,7 +145,7 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         return this.SEED;
     }
 
-    public List<Pos> getIncludedfrom(List<Pos> posList) {
+    public List<Pos> getIncluded(List<Pos> posList) {
         List<Pos> list = new ArrayList<>();
 
         for (Pos ePos : posList) {
@@ -167,13 +161,13 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         return this.get(pos);
     }
 
-    public List<Pos> keyList() {
-        List<Pos> keyList = new ArrayList<>();
-        for (Pos ePos : keySet()) {
-            keyList.add(ePos);
-        }
-        return keyList;
-    }
+    // public List<Pos> keyList() {
+    //     List<Pos> keyList = new ArrayList<>();
+    //     for (Pos ePos : keySet()) {
+    //         keyList.add(ePos);
+    //     }
+    //     return keyList;
+    // }
 
     public String getAppearance(Pos pos) {
         int x = pos.x();
@@ -241,56 +235,70 @@ public class Land extends LinkedHashMap<Pos, Tile> {
 
     public void showData() {
         System.out.println(getStatus());
-        int[] box = getBox();
+        landBox lb = getLandBox();
 
         StringBuilder sbScaleX = new StringBuilder();
 
         sbScaleX.append(ANSI.WHITE_BG.code()).append(ANSI.BLACK.code()).append("  ");
-        for (int i = box[0]; i <= box[1]; i++) {
+        for (int i = lb.minX; i <= lb.maxX; i++) {
             appendScale(sbScaleX, i);
         }
         System.out.println(sbScaleX);
 
-        for (int j = box[2]; j <= box[3]; j++) {
+        for (int j = lb.minY; j <= lb.maxY; j++) {
             StringBuilder sb = new StringBuilder();
 
             appendScale(sb, j);
 
-            for (int i = box[0]; i <= box[1]; i++) {
+            for (int i = lb.minX; i <= lb.maxX; i++) {
                 sb.append(getAppearance(new Pos(i, j)));
 
-                if (i == box[1]) {
+                if (i == lb.maxX) {
                     System.out.println(sb);
                 }
             }
         }
     }
 
-    public int[] getBox() {
-        int[] ar = new int[4];
+    public record landBox(int minX, int maxX, int minY, int maxY) {
+    }
 
-        List<Pos> allPosList = keyList();
-
-        ar[0] = allPosList.get(0).x();
-        ar[1] = ar[0];
-        ar[2] = allPosList.get(0).y();
-        ar[3] = ar[2];
-
-        for (Pos ePos : allPosList) {
-            int X = ePos.x();
-            int Y = ePos.y();
-
-            if (X < ar[0])
-                ar[0] = X;
-            if (X > ar[1])
-                ar[1] = X;
-            if (Y < ar[2])
-                ar[2] = Y;
-            if (Y > ar[3])
-                ar[3] = Y;
+    public landBox getLandBox() {
+        if (keySet().isEmpty()) {
+            throw new IllegalArgumentException("keySet is empty!");
         }
 
-        return ar;
+        int minX = 0;
+        int maxX = 0;
+        int minY = 0;
+        int maxY = 0;
+
+        boolean initialized = false;
+
+        for (Pos ePos : keySet()) {
+            int x = ePos.x();
+            int y = ePos.y();
+
+            if (!initialized) {
+                minX = x;
+                maxX = x;
+                minY = y;
+                maxY = y;
+                initialized = true;
+                continue;
+            }
+
+            if (x < minX)
+                minX = x;
+            if (x > maxX)
+                maxX = x;
+            if (y < minY)
+                minY = y;
+            if (y > maxY)
+                maxY = y;
+        }
+
+        return new landBox(minX, maxX, minY, maxY);
     }
 
     public String getStatus() {

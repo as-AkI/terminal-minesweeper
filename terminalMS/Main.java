@@ -32,7 +32,7 @@ public class Main {
                     break;
             }
 
-            cm.inputCommand(land, sweeper);
+            cm.inputCommand(sweeper);
         }
     }
 }

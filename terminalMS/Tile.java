@@ -143,7 +143,7 @@ public class Tile {
     }
 
     public String getDetecIcon() {
-        return getDetecIcon(this.getdetec());
+        return getDetecIcon(this.getDetec());
     }
 
     public Tile(Content content, State state) {
@@ -170,12 +170,22 @@ public class Tile {
         return this;
     }
 
-    public int getdetec() {
-        return detec;
+    public int getDetec() {
+        return this.detec;
     }
 
-    public Tile setdetec(int detec) {
+    public Tile setDetec(int detec) {
         this.detec = detec;
+        return this;
+    }
+
+    public Tile addDetec(int n) {
+        this.detec+=n;
+        return this;
+    }
+    
+    public Tile addDetec() {
+        this.detec++;
         return this;
     }
 }
