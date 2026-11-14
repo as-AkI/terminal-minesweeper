@@ -15,8 +15,8 @@ public class Pos extends ArrayList<Integer> {
 
     Pos(String strOfPos) {
         this(
-            (int) (strOfPos.charAt(0) - CommandManager.CHAR_OFFSET), 
-            (int) (strOfPos.charAt(1) - CommandManager.CHAR_OFFSET)
+            Calc.fromSTNumeral(strOfPos.charAt(0)),
+            Calc.fromSTNumeral(strOfPos.charAt(1))
         );
     }
 
@@ -34,19 +34,6 @@ public class Pos extends ArrayList<Integer> {
         return this;
     }
 
-    public List<Pos> getAroundEight() {
-        List<Pos> list = new ArrayList<>();
-        list.add(new Pos(this, -1, -1));
-        list.add(new Pos(this, 0, -1));
-        list.add(new Pos(this, 1, -1));
-        list.add(new Pos(this, 1, 0));
-        list.add(new Pos(this, 1, 1));
-        list.add(new Pos(this, 0, 1));
-        list.add(new Pos(this, -1, 1));
-        list.add(new Pos(this, -1, 0));
-        return list;
-    }
-
     public List<Pos> getAround(int range, boolean includeOrigin) {
         List<Pos> list = new ArrayList<>();
         for (int i = -range; i <= range; i++) {
@@ -59,5 +46,9 @@ public class Pos extends ArrayList<Integer> {
             }
         }
         return list;
+    }
+
+    public String getSTNumeralXY() {
+        return new StringBuilder().append(Calc.toSTNumeral(x())).append(Calc.toSTNumeral(y())).toString();
     }
 }

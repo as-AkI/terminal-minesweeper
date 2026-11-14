@@ -2,7 +2,7 @@ package terminalMS;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.function.Consumer;
 
 import terminalMS.Tile.Content;
 import terminalMS.Tile.State;
@@ -10,7 +10,7 @@ import terminalMS.Tile.State;
 public class Sweeper {
     private final Land land;
 
-    Sweeper (Land land) {
+    Sweeper(Land land) {
         this.land = land;
     }
 
@@ -28,25 +28,25 @@ public class Sweeper {
             System.err.println("Land open: not included!" + "(" + pos.x() + "," + pos.y() + ")");
         }
 
-        Tile targetTile = land.getTile(pos);
+        Tile target = land.get(pos);
 
-        if (targetTile.getState() == State.HIDE) {
-            targetTile.setState(State.OPEN);
-            aroundSafe = (targetTile.getDetec() == 0);
+        if (target.getState() == State.HIDE) {
+            target.setState(State.OPEN);
+            aroundSafe = (target.getDetec() == 0);
         } else {
             // consider flag
-            aroundSafe = (targetTile.getDetec() - land.count(State.FLAG, pos, 1, true) == 0);
+            aroundSafe = (target.getDetec() - land.count(State.FLAG, pos, 1, true) == 0);
         }
 
-        if (targetTile.getContent() == Content.SAFE && aroundSafe) {
-            List<Pos> aroundPosList = pos.getAroundEight();
+        if (target.getContent() == Content.SAFE && aroundSafe) {
+            List<Pos> aroundPosList = pos.getAround(1, false);
 
             Pos targetPos;
 
             for (int i = 0; i < aroundPosList.size(); i++) {
                 targetPos = aroundPosList.get(i);
 
-                if (land.isIncluded(targetPos) && land.getTile(targetPos).getState() == State.HIDE) {
+                if (land.isIncluded(targetPos) && land.get(targetPos).getState() == State.HIDE) {
                     open(targetPos);
                 }
             }
@@ -59,14 +59,14 @@ public class Sweeper {
 
     public boolean flag(Pos pos) {
         if (land.isIncluded(pos)) {
-            Tile targetTile = land.getTile(pos);
-            switch (targetTile.getState()) {
+            Tile target = land.get(pos);
+            switch (target.getState()) {
                 case State.HIDE:
-                    targetTile.setState(State.FLAG);
+                    target.setState(State.FLAG);
                     return true;
 
                 case State.FLAG:
-                    targetTile.setState(State.HIDE);
+                    target.setState(State.HIDE);
                     return true;
 
                 default:
@@ -78,12 +78,12 @@ public class Sweeper {
 
     public boolean info(Pos pos) {
         if (land.isIncluded(pos)) {
-            Tile targetTile = land.getTile(pos);
+            Tile target = land.get(pos);
             System.out.println(
                     "pos:" + pos +
-                            ", state:" + targetTile.getState() +
-                            ", content:" + targetTile.getContent() +
-                            ", detec:" + targetTile.getDetec());
+                            ", state:" + target.getState() +
+                            ", content:" + target.getContent() +
+                            ", detec:" + target.getDetec());
             return true;
         }
         return false;
@@ -95,31 +95,73 @@ public class Sweeper {
     }
 
     public boolean deduce(Pos pos) {
-        if (land.getTile(pos).getState() != State.OPEN) {
+        if (land.get(pos).getState() != State.OPEN) {
             return false;
         }
 
-        Map<Pos, Tile> deduLand = new Land();
-
         List<Pos> uList = new ArrayList<>();
-        List<Pos> fList = new ArrayList<>();
 
         int uCount = 0;
         int fCount = 0;
 
-        for (Pos ePos : pos.getAround(1, true)) {
+        for (Pos ePos : land.getIncluded(pos.getAround(1, true))) {
+            switch (land.get(ePos).getState()) {
+                case State.HIDE:
+                    uList.add(ePos);
+                    uCount++;
+                    break;
+
+                case State.FLAG:
+                    fCount++;
+                    break;
+
+                default: // OPEN
+                    break;
+            }
+        }
+
+        if (uList.size() == 0) {
+            return false;
+        }
+
+        int netDetec = land.get(pos).getDetec() - fCount;
+
+        Consumer<Pos> f = null;
+
+        if (netDetec == uCount) {
+            f = (p) -> flag(p);
+        } else if (netDetec == 0) {
+            f = (p) -> open(p);
+        }
+
+        if (f != null) {
+            for (Pos ePos : uList) {
+                f.accept(ePos);
+            }
+            return true;
+        }
+
+        return false;
+    }
+
+    public boolean deduce(Pos pos, int range) {
+        Land deduLand = new Land();
+        deduLand.setGenCompleted(true);
+
+        List<Pos> uPList = new ArrayList<>();
+
+        int uCount = 0;
+
+        for (Pos ePos : pos.getAround(range, true)) {
             if (land.isIncluded(ePos)) {
-                switch (land.getTile(ePos).getState()) {
+                switch (land.get(ePos).getState()) {
                     case State.HIDE:
-                        deduLand.put(ePos, new Tile(Content.NONE, State.HIDE));
-                        uList.add(ePos);
-                        uCount++;
+                        deduLand.put(ePos, new Tile(Content.NONE, State.OPEN));
+                        uPList.add(ePos);
                         break;
 
                     case State.FLAG:
-                        deduLand.put(ePos, new Tile(Content.MINE, State.FLAG));
-                        fList.add(ePos);
-                        fCount++;
+                        deduLand.put(ePos, new Tile(Content.MINE, State.OPEN));
                         break;
 
                     default: // OPEN
@@ -131,20 +173,66 @@ public class Sweeper {
             }
         }
 
-        int netDetec = land.getTile(pos).getDetec() - fCount;
+        uCount = uPList.size();
 
-        if(netDetec == uCount) {
-            for (Pos ePos : uList) {
-                this.flag(ePos);
-            }
-            return true;
+        List<Content> uCList = new ArrayList<>(uCount);
+        for (int i = 0; i < uCount; i++) {
+            uCList.add(Content.NONE);
         }
-        if(netDetec == 0) {
-            for (Pos ePos : uList) {
-                this.open(ePos);
+
+        boolean uCListInitialized = false;
+
+        for (long i = 0; i < Math.powExact(2L, uCount); i++) {
+            byte[] ar = Calc.toNAryArray(i, (byte) 2, uCount);
+
+            for (int j = 0; j < uCount; j++) {
+                Content c = switch (ar[j]) {
+                    case 0 -> Content.SAFE;
+                    case 1 -> Content.MINE;
+                    default -> Content.NONE;
+                };
+
+                deduLand.put(uPList.get(j), new Tile(c, State.OPEN));
             }
-            return true;
+
+            for (Pos ePos : deduLand.keySet()) {
+                deduLand.get(ePos).setDetec(0);
+            }
+
+            deduLand.genDetec();
+
+            if (land.equalsOnDetecAround(deduLand, pos)) {
+                for (int j = 0; j < uCount; j++) {
+                    Content c = switch (ar[j]) {
+                        case 0 -> Content.SAFE;
+                        case 1 -> Content.MINE;
+                        default -> Content.NONE;
+                    };
+                    if (!uCListInitialized || c == Content.NONE) {
+                        uCList.add(j, c);
+                    }
+                }
+
+                uCListInitialized = true;
+            }
         }
-        return false;
+
+        if (!uCListInitialized) {
+            return false;
+        }
+
+        for (int i = 0; i < uCount; i++) {
+            Pos targetPos = uPList.get(i);
+            if (pos.getAround(1, true).contains(targetPos)) {
+                if (uCList.get(i) == Content.SAFE) {
+                    open(targetPos);
+                }
+                if (uCList.get(i) == Content.MINE) {
+                    flag(targetPos);
+                }
+            }
+        }
+
+        return true;
     }
 }

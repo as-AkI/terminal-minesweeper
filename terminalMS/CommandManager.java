@@ -62,7 +62,7 @@ public class CommandManager {
 
     /** @return if succeeded */
     public boolean inputCommand(Sweeper sweeper) {
-        try {
+        // try {
             if (this.getFixedCommand() != Command.NONE) {
                 System.out.print(this.getFixedCommand() + " ");
             }
@@ -90,15 +90,15 @@ public class CommandManager {
                     executeAt(() -> fixCommand(Command.NONE), (pos) -> sweeper.info(pos), command, paramList);
                 case Command.OPEN -> executeAt((pos) -> sweeper.open(pos), command, paramList);
                 case Command.FLAG -> executeAt((pos) -> sweeper.flag(pos), command, paramList);
-                case Command.DEDUCE -> executeAt((pos) -> sweeper.deduce(pos), command, paramList);
+                case Command.DEDUCE -> executeAt((pos) -> sweeper.deduce(pos, 2), command, paramList);
                 case Command.INFO -> executeAt(() -> sweeper.info(), (pos) -> sweeper.info(pos), command, paramList);
                 case Command.END -> end(paramList);
                 default -> printCommandErr(paramList);
             };
-        } catch (Exception e) {
-            System.err.println(e);
-            return false;
-        }
+        // } catch (Exception e) {
+        //     System.err.println(e);
+        //     return false;
+        // }
     }
 
     public boolean printCommandErr(List<String> paramList) {

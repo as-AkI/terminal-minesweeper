@@ -1,7 +1,6 @@
 package terminalMS;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,16 +13,14 @@ import terminalMS.Tile.Content;
 import terminalMS.Tile.State;
 
 public class Land extends LinkedHashMap<Pos, Tile> {
-    static final long LONG_MAX = 9223372036854775807L;
-
     private final long SEED;
 
-    private Random random;
+    private final Random random;
     private int startMineCount;
     private boolean genCompleted = false;
 
     public Land() {
-        SEED = Math.round(Math.random() * LONG_MAX);
+        SEED = Math.round(Math.random() * Long.MAX_VALUE);
         random = new Random(SEED);
     }
 
@@ -38,8 +35,8 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         for (int j = 0; j < ySize; j++) {
             for (int i = 0; i < xSize; i++) {
                 Pos targetPos = new Pos(i, j);
-                Tile targetTile = new Tile(Content.NONE, State.NONE);
-                this.put(targetPos, targetTile);
+                Tile target = new Tile(Content.NONE, State.NONE);
+                this.put(targetPos, target);
             }
         }
     }
@@ -53,20 +50,20 @@ public class Land extends LinkedHashMap<Pos, Tile> {
 
     public void genState() {
         for (Pos ePos : keySet()) {
-            getTile(ePos).setState(State.HIDE);
+            get(ePos).setState(State.HIDE);
         }
     }
 
     public void genContent(List<Integer> contentData) {
         int i = 0;
         for (Pos ePos : keySet()) {
-            getTile(ePos)
-            .setState(State.HIDE)
-            .setContent(switch (contentData.get(i)) {
-                case 0 -> Content.SAFE;
-                case 1 -> Content.MINE;
-                default -> Content.NONE;
-            });
+            get(ePos)
+                    .setState(State.HIDE)
+                    .setContent(switch (contentData.get(i)) {
+                        case 0 -> Content.SAFE;
+                        case 1 -> Content.MINE;
+                        default -> Content.NONE;
+                    });
 
             i++;
         }
@@ -83,9 +80,9 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         int uCount = tCount - aroundPosList.size();
 
         if (uCount < mCount) {
-            contentData = genComb(tCount, mCount);
+            contentData = Calc.comb(tCount, mCount, random);
         } else {
-            contentData = genComb(uCount, mCount);
+            contentData = Calc.comb(uCount, mCount, random);
 
             int i = 0;
             for (Pos ePos : keySet()) {
@@ -102,31 +99,12 @@ public class Land extends LinkedHashMap<Pos, Tile> {
 
     public void genDetec() {
         for (Pos eOriginPos : keySet()) {
-            for (Pos ePos : getIncluded(eOriginPos.getAroundEight())) {
-                if (getTile(eOriginPos).getContent() == Content.MINE) {
-                    getTile(ePos).addDetec();
+            if (get(eOriginPos).getContent() == Content.MINE) {
+                for (Pos ePos : getIncluded(eOriginPos.getAround(1, true))) {
+                    get(ePos).addDetec();
                 }
             }
         }
-    }
-
-    public List<Integer> genComb(int n, int r) {
-        if (r > n) {
-            throw new IllegalArgumentException("r:" + r + " is larger than n:" + n + "!");
-        }
-
-        List<Integer> list = new ArrayList<>();
-
-        for (int i = 0; i < r; i++)
-            list.add(1);
-        for (int i = 0; i < n - r; i++)
-            list.add(0);
-
-        for (int i = 0; i < list.size(); i++) {
-            Collections.swap(list, i, random.nextInt(0, n));
-        }
-
-        return list;
     }
 
     public boolean isIncluded(Pos pos) {
@@ -157,107 +135,47 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         return list;
     }
 
-    public Tile getTile(Pos pos) {
-        return this.get(pos);
-    }
-
-    // public List<Pos> keyList() {
-    //     List<Pos> keyList = new ArrayList<>();
-    //     for (Pos ePos : keySet()) {
-    //         keyList.add(ePos);
-    //     }
-    //     return keyList;
-    // }
-
     public String getAppearance(Pos pos) {
-        int x = pos.x();
-        int y = pos.y();
-        boolean bright = ((x + y) % 2 == 0);
-        Tile targetTile = getTile(pos);
-        State targetState = targetTile.getState();
-        StringBuilder sb = new StringBuilder();
-        ANSI color;
-
-        char indexX = (char) (x + CommandManager.CHAR_OFFSET);
-        char indexY = (char) (y + CommandManager.CHAR_OFFSET);
-
-        switch (targetState) {
-            case State.HIDE:
-                color = getHideColor(bright);
-
-                sb.append(color.code()).append(indexX).append(indexY).append(ANSI.RESET.code());
-                break;
-
-            case State.NONE:
-                color = getHideColor(bright);
-
-                sb.append(color.code()).append(indexX).append(indexY).append(ANSI.RESET.code());
-                break;
-
-            case State.OPEN:
-                if (targetTile.getContent() == Content.SAFE) {
-                    if (bright) {
-                        color = ANSI.BLACK_BG;
-                    } else {
-                        color = ANSI.DEEP_DARK_GRAY_BG;
-                    }
-
-                    sb.append(color.code()).append(targetTile.getDetecIcon());
-                } else {
-                    sb.append(targetTile.getContent().getIcon());
-                }
-                break;
-
-            default: // FLAG, NONE
-                color = getHideColor(bright);
-
-                sb.append(color.code()).append(targetState.getIcon()).append(ANSI.RESET.code());
-                break;
+        if (!isIncluded(pos)) {
+            return Tile.filling;
         }
 
-        return sb.toString();
+        boolean bright = ((pos.x() + pos.y()) % 2 == 0);
+
+        return get(pos).getAppearance(pos.getSTNumeralXY(), bright);
     }
 
-    public ANSI getHideColor(boolean bright) {
-        if (bright) {
-            return ANSI.LIGHT_GRAY_BG;
-        }
-        return ANSI.DIM_LIGHT_GRAY_BG;
-    }
-
-    public void appendScale(StringBuilder sb, int n) {
-        sb.append(ANSI.WHITE_BG.code())
-          .append(ANSI.BLACK.code())
-          .append(" ")
-          .append((char) (n + CommandManager.CHAR_OFFSET))
-          .append(ANSI.RESET.code());
+    public String getScaleAppearance(int n) {
+        return Tile.fillingColor + " " + Calc.toSTNumeral(n) + ANSI.RESET.code();
     }
 
     public void showData() {
-        System.out.println(getStatus());
         landBox lb = getLandBox();
+        StringBuilder sb = new StringBuilder();
 
-        StringBuilder sbScaleX = new StringBuilder();
+        for (int j = lb.minY - 1; j <= lb.maxY; j++) {
+            for (int i = lb.minX - 1; i <= lb.maxX; i++) {
+                boolean top = (j == lb.minY - 1);
+                boolean left = (i == lb.minX - 1);
+                boolean right = (i == lb.maxX);
 
-        sbScaleX.append(ANSI.WHITE_BG.code()).append(ANSI.BLACK.code()).append("  ");
-        for (int i = lb.minX; i <= lb.maxX; i++) {
-            appendScale(sbScaleX, i);
-        }
-        System.out.println(sbScaleX);
+                if (top && left)
+                    sb.append(Tile.filling);
+                if (top && !left)
+                    sb.append(getScaleAppearance(i));
+                if (top && right)
+                    sb.append(" " + getStatus());
 
-        for (int j = lb.minY; j <= lb.maxY; j++) {
-            StringBuilder sb = new StringBuilder();
+                if (!top && left)
+                    sb.append(getScaleAppearance(j));
+                if (!top && !left)
+                    sb.append(getAppearance(new Pos(i, j)));
 
-            appendScale(sb, j);
-
-            for (int i = lb.minX; i <= lb.maxX; i++) {
-                sb.append(getAppearance(new Pos(i, j)));
-
-                if (i == lb.maxX) {
-                    System.out.println(sb);
-                }
+                if (right)
+                    sb.append("\n");
             }
         }
+        System.out.print(sb);
     }
 
     public record landBox(int minX, int maxX, int minY, int maxY) {
@@ -310,7 +228,7 @@ public class Land extends LinkedHashMap<Pos, Tile> {
 
         for (Pos ePos : posSet) {
             if (isIncluded(ePos)) {
-                if (condition.test(getTile(ePos))) {
+                if (condition.test(get(ePos))) {
                     count++;
                 }
             }
@@ -367,9 +285,9 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         int openSafe = 0;
 
         for (Pos ePos : keySet()) {
-            Tile targetTile = getTile(ePos);
-            if (targetTile.getState() == State.OPEN) {
-                switch (targetTile.getContent()) {
+            Tile target = get(ePos);
+            if (target.getState() == State.OPEN) {
+                switch (target.getContent()) {
                     case Content.MINE:
                         return Event.FAIL;
                     case Content.SAFE:
@@ -386,5 +304,14 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         }
 
         return Event.NONE;
+    }
+
+    public boolean equalsOnDetecAround(Land l, Pos pos) {
+        for (Pos ePos : getIncluded(pos.getAround(1, true))) {
+            if (l.get(ePos).getDetec() != this.get(ePos).getDetec()) {
+                return false;
+            }
+        }
+        return true;
     }
 }

@@ -5,6 +5,9 @@ public class Tile {
     private State state;
     private int detec;
 
+    public static String fillingColor = ANSI.WHITE_BG.code()+ANSI.BLACK.code();
+    public static String filling = ANSI.WHITE_BG.code()+ANSI.BLACK.code()+"  "+ANSI.RESET.code();
+
     public enum Content {
         NONE(),
         SAFE(),
@@ -187,5 +190,54 @@ public class Tile {
     public Tile addDetec() {
         this.detec++;
         return this;
+    }
+
+    public String getAppearance(String deco, boolean bright) {
+        State targetState = this.getState();
+        StringBuilder sb = new StringBuilder();
+        ANSI color;
+
+        switch (targetState) {
+            case State.HIDE:
+                color = getHideColor(bright);
+
+                sb.append(color.code()).append(deco).append(ANSI.RESET.code());
+                break;
+
+            case State.NONE:
+                color = getHideColor(bright);
+
+                sb.append(color.code()).append(deco).append(ANSI.RESET.code());
+                break;
+
+            case State.OPEN:
+                if (getContent() == Content.SAFE) {
+                    if (bright) {
+                        color = ANSI.BLACK_BG;
+                    } else {
+                        color = ANSI.DEEP_DARK_GRAY_BG;
+                    }
+
+                    sb.append(color.code()).append(getDetecIcon());
+                } else {
+                    sb.append(getContent().getIcon());
+                }
+                break;
+
+            default: // FLAG, NONE
+                color = getHideColor(bright);
+
+                sb.append(color.code()).append(targetState.getIcon()).append(ANSI.RESET.code());
+                break;
+        }
+
+        return sb.toString();
+    }
+
+    public ANSI getHideColor(boolean bright) {
+        if (bright) {
+            return ANSI.LIGHT_GRAY_BG;
+        }
+        return ANSI.DIM_LIGHT_GRAY_BG;
     }
 }
