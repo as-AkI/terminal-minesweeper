@@ -98,6 +98,10 @@ public class Land extends LinkedHashMap<Pos, Tile> {
     }
 
     public void genDetec() {
+        for (Pos eOriginPos : keySet()) { // reset
+            get(eOriginPos).setDetec(0);
+        }
+        
         for (Pos eOriginPos : keySet()) {
             if (get(eOriginPos).getContent() == Content.MINE) {
                 for (Pos ePos : getIncluded(eOriginPos.getAround(1, true))) {

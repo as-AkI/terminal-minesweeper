@@ -156,7 +156,12 @@ public class Calc {
     }
 
     public static char toSTNumeral(int value) {
-        return toNAry(value, sTNumeral).charAt(0);
+        int n = value;
+        while (n < 0) { // convert n in [0,63]
+            n += 62;
+        }
+
+        return toNAry(n, sTNumeral).charAt(0);
     }
 
     public static int fromSTNumeral(char sT) {

@@ -18,8 +18,8 @@ public class Sweeper {
         return land;
     }
 
-    public boolean open(Pos pos) {
-        if (!land.isGenCompleted()) {
+    public boolean open(Pos pos, boolean sweepStart) {
+        if (sweepStart && !land.isGenCompleted()) {
             land.genDetail(pos);
         }
 
@@ -55,6 +55,10 @@ public class Sweeper {
         }
 
         return false;
+    }
+
+    public boolean open(Pos pos) {
+        return open(pos, true);
     }
 
     public boolean flag(Pos pos) {
@@ -146,39 +150,31 @@ public class Sweeper {
 
     public boolean deduce(Pos pos, int range) {
         Land deduLand = new Land();
-        deduLand.setGenCompleted(true);
 
         List<Pos> uPList = new ArrayList<>();
 
         int uCount = 0;
 
-        for (Pos ePos : pos.getAround(range, true)) {
-            if (land.isIncluded(ePos)) {
-                switch (land.get(ePos).getState()) {
-                    case State.HIDE:
-                        deduLand.put(ePos, new Tile(Content.NONE, State.OPEN));
-                        uPList.add(ePos);
-                        break;
+        for (Pos ePos : land.getIncluded(pos.getAround(range, true))) {
+            switch (land.get(ePos).getState()) {
+                case State.HIDE:
+                    deduLand.put(ePos, new Tile(Content.NONE, State.OPEN));
+                    uPList.add(ePos);
+                    break;
 
-                    case State.FLAG:
-                        deduLand.put(ePos, new Tile(Content.MINE, State.OPEN));
-                        break;
+                case State.FLAG:
+                    deduLand.put(ePos, new Tile(Content.MINE, State.OPEN));
+                    break;
 
-                    default: // OPEN
-                        deduLand.put(ePos, new Tile(Content.SAFE, State.OPEN));
-                        break;
-                }
-            } else { // out of land
-                deduLand.put(ePos, new Tile(Content.SAFE, State.OPEN));
+                default: // OPEN
+                    deduLand.put(ePos, new Tile(Content.SAFE, State.OPEN));
+                    break;
             }
         }
 
         uCount = uPList.size();
 
         List<Content> uCList = new ArrayList<>(uCount);
-        for (int i = 0; i < uCount; i++) {
-            uCList.add(Content.NONE);
-        }
 
         boolean uCListInitialized = false;
 
@@ -189,14 +185,10 @@ public class Sweeper {
                 Content c = switch (ar[j]) {
                     case 0 -> Content.SAFE;
                     case 1 -> Content.MINE;
-                    default -> Content.NONE;
+                    default -> null;
                 };
 
                 deduLand.put(uPList.get(j), new Tile(c, State.OPEN));
-            }
-
-            for (Pos ePos : deduLand.keySet()) {
-                deduLand.get(ePos).setDetec(0);
             }
 
             deduLand.genDetec();
@@ -206,10 +198,13 @@ public class Sweeper {
                     Content c = switch (ar[j]) {
                         case 0 -> Content.SAFE;
                         case 1 -> Content.MINE;
-                        default -> Content.NONE;
+                        default -> null;
                     };
-                    if (!uCListInitialized || c == Content.NONE) {
+
+                    if (!uCListInitialized) {
                         uCList.add(j, c);
+                    } else if (c != uCList.get(j)) {
+                        uCList.set(j, Content.NONE);
                     }
                 }
 
@@ -224,12 +219,14 @@ public class Sweeper {
         for (int i = 0; i < uCount; i++) {
             Pos targetPos = uPList.get(i);
             if (pos.getAround(1, true).contains(targetPos)) {
-                if (uCList.get(i) == Content.SAFE) {
-                    open(targetPos);
-                }
-                if (uCList.get(i) == Content.MINE) {
-                    flag(targetPos);
-                }
+
+                Consumer<Pos> f = switch (uCList.get(i)) {
+                    case Content.SAFE -> ((p) -> open(p));
+                    case Content.MINE -> ((p) -> flag(p));
+                    default -> null;
+                };
+
+                f.accept(targetPos);
             }
         }
 
