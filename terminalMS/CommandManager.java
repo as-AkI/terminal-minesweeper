@@ -86,11 +86,10 @@ public class CommandManager {
             }
 
             return switch (command) {
-                case Command.FIX ->
-                    executeAt(() -> fixCommand(Command.NONE), (pos) -> sweeper.info(pos), command, paramList);
+                case Command.FIX -> execute(() -> fixCommand(Command.NONE),  (p0) -> fixCommand(convertCommand(p0)), null, command, paramList);
                 case Command.OPEN -> executeAt((pos) -> sweeper.open(pos), command, paramList);
                 case Command.FLAG -> executeAt((pos) -> sweeper.flag(pos), command, paramList);
-                case Command.DEDUCE -> executeAt((pos) -> sweeper.deduce(pos, 2), command, paramList);
+                case Command.DEDUCE -> executeAt(() -> sweeper.deduce(), (pos) -> sweeper.deduce(pos, 1), command, paramList);
                 case Command.INFO -> executeAt(() -> sweeper.info(), (pos) -> sweeper.info(pos), command, paramList);
                 case Command.END -> end(paramList);
                 default -> printCommandErr(paramList);

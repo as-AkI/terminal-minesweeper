@@ -310,12 +310,52 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         return Event.NONE;
     }
 
-    public boolean equalsOnDetecAround(Land l, Pos pos) {
-        for (Pos ePos : getIncluded(pos.getAround(1, true))) {
-            if (l.get(ePos).getDetec() != this.get(ePos).getDetec()) {
+    public boolean equalsOnDetecFrom(Land land) {
+        for (Pos ePos : land.keySet()) {
+            if (!this.isIncluded(ePos)) {
+                return false;
+            }
+            if (land.get(ePos).getDetec() != this.get(ePos).getDetec()) {
                 return false;
             }
         }
         return true;
+    }
+
+    public List<Pos> keyList(Predicate<Tile> condition) {
+        List<Pos> list = new ArrayList<>();
+
+        for (Pos ePos : keySet()) {
+            if (condition.test(get(ePos))) {
+                list.add(ePos);
+            }
+        }
+
+        return list;
+    }
+
+    public Land extract(Predicate<Tile> condition) {
+        Land land = new Land();
+
+        for (Pos ePos : keySet()) {
+            if (condition.test(get(ePos))) {
+                land.put(ePos, get(ePos));
+            }
+        }
+
+        return land;
+    }
+
+    public Land getInner() {
+        Land land = new Land();
+        landBox lb = this.getLandBox();
+
+        for (int j = lb.minY + 1; j <= lb.maxY -1; j++) {
+            for (int i = lb.minX + 1; i <= lb.maxX -1; i++) {
+                Pos targetPos = new Pos(i, j);
+                land.put(targetPos, this.get(targetPos));
+            }
+        }
+        return land;
     }
 }

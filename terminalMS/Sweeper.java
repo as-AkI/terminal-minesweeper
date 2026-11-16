@@ -2,7 +2,8 @@ package terminalMS;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 import terminalMS.Tile.Content;
 import terminalMS.Tile.State;
@@ -98,6 +99,102 @@ public class Sweeper {
         return true;
     }
 
+    public boolean deduce(Pos pos, int range) {
+        if (range == 1 && deduce(pos)) {
+            return true;
+        }
+
+        Land deduLand = new Land();
+
+        for (Pos ePos : pos.getAround(range + 1, true)) {
+            Content copyC = null;
+            if (land.isIncluded(ePos)) {
+                copyC = switch (land.get(ePos).getState()) {
+                    case State.HIDE -> Content.NONE;
+                    case State.FLAG -> Content.MINE;
+                    case State.OPEN -> Content.SAFE;
+                    default -> null;
+                };
+            } else { // out of land
+                copyC = Content.NONE;
+            }
+
+            deduLand.put(ePos, new Tile(copyC, State.OPEN));
+        }
+        
+
+        List<Pos> uPList = deduLand.keyList((Tile) -> Tile.getContent() == Content.NONE);
+
+        int uCount = uPList.size();
+
+        if (uCount == 0) {
+            return false;
+        }
+
+        List<Content> uCList = new ArrayList<>(uCount);
+
+        boolean uCListInitialized = false;
+
+        Function<Byte, Content> byteToC = (b) -> switch (b) {
+            case 0 -> Content.SAFE;
+            case 1 -> Content.MINE;
+            default -> null;
+        };
+
+        for (long i = 0; i < Math.powExact(2L, uCount); i++) {
+            byte[] cData = Calc.toNAryArray(i, (byte) 2, uCount);
+
+            for (int j = 0; j < uCount; j++) {
+                Content c = byteToC.apply(cData[j]);
+
+                deduLand.put(uPList.get(j), new Tile(c, State.OPEN));
+            }
+
+            deduLand.genDetec();
+
+            if (land.equalsOnDetecFrom(deduLand.getInner())) {
+                for (int j = 0; j < uCount; j++) {
+                    Content c = byteToC.apply(cData[j]);
+
+                    if (!uCListInitialized) {
+                        uCList.add(j, c);
+                    } else if (c != uCList.get(j)) {
+                        uCList.set(j, Content.NONE);
+                    }
+                }
+
+                uCListInitialized = true;
+            }
+        }
+
+        if (!uCListInitialized) {
+            return false;
+        }
+
+        boolean onceSucceed = false;
+
+        for (int i = 0; i < uCount; i++) {
+            Pos targetPos = uPList.get(i);
+            if (pos.getAround(range, true).contains(targetPos)) {
+
+                Predicate<Pos> f = switch (uCList.get(i)) {
+                    case Content.SAFE -> ((p) -> open(p));
+                    case Content.MINE -> ((p) -> flag(p));
+                    case Content.NONE -> null;
+                    default -> null;
+                };
+
+                if (f != null) {
+                    if (f.test(targetPos)) {
+                        onceSucceed = true;
+                    }
+                }
+            }
+        }
+
+        return onceSucceed;
+    }
+
     public boolean deduce(Pos pos) {
         if (land.get(pos).getState() != State.OPEN) {
             return false;
@@ -130,7 +227,7 @@ public class Sweeper {
 
         int netDetec = land.get(pos).getDetec() - fCount;
 
-        Consumer<Pos> f = null;
+        Predicate<Pos> f = null;
 
         if (netDetec == uCount) {
             f = (p) -> flag(p);
@@ -140,7 +237,7 @@ public class Sweeper {
 
         if (f != null) {
             for (Pos ePos : uList) {
-                f.accept(ePos);
+                f.test(ePos);
             }
             return true;
         }
@@ -148,88 +245,23 @@ public class Sweeper {
         return false;
     }
 
-    public boolean deduce(Pos pos, int range) {
-        Land deduLand = new Land();
+    public boolean deduce() {
+        boolean loop = true;
 
-        List<Pos> uPList = new ArrayList<>();
+        while (loop) {
+            loop = false; // reset
 
-        int uCount = 0;
-
-        for (Pos ePos : land.getIncluded(pos.getAround(range, true))) {
-            switch (land.get(ePos).getState()) {
-                case State.HIDE:
-                    deduLand.put(ePos, new Tile(Content.NONE, State.OPEN));
-                    uPList.add(ePos);
-                    break;
-
-                case State.FLAG:
-                    deduLand.put(ePos, new Tile(Content.MINE, State.OPEN));
-                    break;
-
-                default: // OPEN
-                    deduLand.put(ePos, new Tile(Content.SAFE, State.OPEN));
-                    break;
-            }
-        }
-
-        uCount = uPList.size();
-
-        List<Content> uCList = new ArrayList<>(uCount);
-
-        boolean uCListInitialized = false;
-
-        for (long i = 0; i < Math.powExact(2L, uCount); i++) {
-            byte[] ar = Calc.toNAryArray(i, (byte) 2, uCount);
-
-            for (int j = 0; j < uCount; j++) {
-                Content c = switch (ar[j]) {
-                    case 0 -> Content.SAFE;
-                    case 1 -> Content.MINE;
-                    default -> null;
-                };
-
-                deduLand.put(uPList.get(j), new Tile(c, State.OPEN));
-            }
-
-            deduLand.genDetec();
-
-            if (land.equalsOnDetecAround(deduLand, pos)) {
-                for (int j = 0; j < uCount; j++) {
-                    Content c = switch (ar[j]) {
-                        case 0 -> Content.SAFE;
-                        case 1 -> Content.MINE;
-                        default -> null;
-                    };
-
-                    if (!uCListInitialized) {
-                        uCList.add(j, c);
-                    } else if (c != uCList.get(j)) {
-                        uCList.set(j, Content.NONE);
+            for (int i = 0; i <= 1; i++) {
+                if (!loop) {
+                    for (Pos ePos : land.keySet()) {
+                        if (deduce(ePos, i)) {
+                            loop = true; // once succeed, continue loop
+                            break;
+                        }
                     }
                 }
-
-                uCListInitialized = true;
             }
         }
-
-        if (!uCListInitialized) {
-            return false;
-        }
-
-        for (int i = 0; i < uCount; i++) {
-            Pos targetPos = uPList.get(i);
-            if (pos.getAround(1, true).contains(targetPos)) {
-
-                Consumer<Pos> f = switch (uCList.get(i)) {
-                    case Content.SAFE -> ((p) -> open(p));
-                    case Content.MINE -> ((p) -> flag(p));
-                    default -> null;
-                };
-
-                f.accept(targetPos);
-            }
-        }
-
         return true;
     }
 }
