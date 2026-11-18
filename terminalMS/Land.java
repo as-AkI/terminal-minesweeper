@@ -1,8 +1,8 @@
 package terminalMS;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -73,11 +73,11 @@ public class Land extends LinkedHashMap<Pos, Tile> {
     public List<Integer> genContentData(Pos startPos) {
         int mCount = this.startMineCount;
         List<Integer> contentData;
-        List<Pos> aroundPosList = getIncluded(startPos.getAround(1, true));
+        Set<Pos> aroundPosSet = getIncluded(startPos.getAround(1, true));
 
         int tCount = keySet().size();
 
-        int uCount = tCount - aroundPosList.size();
+        int uCount = tCount - aroundPosSet.size();
 
         if (uCount < mCount) {
             contentData = Calc.comb(tCount, mCount, random);
@@ -86,7 +86,7 @@ public class Land extends LinkedHashMap<Pos, Tile> {
 
             int i = 0;
             for (Pos ePos : keySet()) {
-                if (aroundPosList.contains(ePos)) {
+                if (aroundPosSet.contains(ePos)) {
                     contentData.add(i, 0);
                 }
 
@@ -127,16 +127,16 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         return this.SEED;
     }
 
-    public List<Pos> getIncluded(List<Pos> posList) {
-        List<Pos> list = new ArrayList<>();
+    public Set<Pos> getIncluded(Set<Pos> posSet) {
+        Set<Pos> set = new LinkedHashSet<>();
 
-        for (Pos ePos : posList) {
+        for (Pos ePos : posSet) {
             if (isIncluded(ePos)) {
-                list.add(ePos);
+                set.add(ePos);
             }
         }
 
-        return list;
+        return set;
     }
 
     public String getAppearance(Pos pos) {
@@ -310,8 +310,12 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         return Event.NONE;
     }
 
-    public boolean equalsOnDetecFrom(Land land) {
-        for (Pos ePos : land.keySet()) {
+    public boolean equalsOnDetecAt(Land land) {
+        return equalsOnDetecAt(land, keySet());
+    }
+
+    public boolean equalsOnDetecAt(Land land, Set<Pos> posSet) {
+        for (Pos ePos : posSet) {
             if (!this.isIncluded(ePos)) {
                 return false;
             }
@@ -322,16 +326,16 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         return true;
     }
 
-    public List<Pos> keyList(Predicate<Tile> condition) {
-        List<Pos> list = new ArrayList<>();
+    public Set<Pos> keySet(Predicate<Tile> condition) {
+        Set<Pos> set = new LinkedHashSet<>();
 
         for (Pos ePos : keySet()) {
             if (condition.test(get(ePos))) {
-                list.add(ePos);
+                set.add(ePos);
             }
         }
 
-        return list;
+        return set;
     }
 
     public Land extract(Predicate<Tile> condition) {
@@ -347,6 +351,19 @@ public class Land extends LinkedHashMap<Pos, Tile> {
     }
 
     public Land getInner() {
+        Land land = new Land();
+        landBox lb = this.getLandBox();
+
+        for (int j = lb.minY + 1; j <= lb.maxY -1; j++) {
+            for (int i = lb.minX + 1; i <= lb.maxX -1; i++) {
+                Pos targetPos = new Pos(i, j);
+                land.put(targetPos, this.get(targetPos));
+            }
+        }
+        return land;
+    }
+
+    public Land get() {
         Land land = new Land();
         landBox lb = this.getLandBox();
 

@@ -1,7 +1,9 @@
 package terminalMS;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class Pos extends ArrayList<Integer> {
     Pos(int x, int y) {
@@ -34,18 +36,18 @@ public class Pos extends ArrayList<Integer> {
         return this;
     }
 
-    public List<Pos> getAround(int range, boolean includeOrigin) {
-        List<Pos> list = new ArrayList<>();
+    public Set<Pos> getAround(int range, boolean includeOrigin) {
+        Set<Pos> set = new HashSet<>();
         for (int i = -range; i <= range; i++) {
             for (int j = -range; j <= range; j++) {
                 if (!includeOrigin && i == 0 && j == 0) {
                     continue;
                 }
 
-                list.add(new Pos(this, j, i));
+                set.add(new Pos(this, j, i));
             }
         }
-        return list;
+        return set;
     }
 
     public String getSTNumeralXY() {

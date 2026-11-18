@@ -40,15 +40,9 @@ public class Sweeper {
         }
 
         if (target.getContent() == Content.SAFE && aroundSafe) {
-            List<Pos> aroundPosList = pos.getAround(1, false);
-
-            Pos targetPos;
-
-            for (int i = 0; i < aroundPosList.size(); i++) {
-                targetPos = aroundPosList.get(i);
-
-                if (land.isIncluded(targetPos) && land.get(targetPos).getState() == State.HIDE) {
-                    open(targetPos);
+            for (Pos ePos : pos.getAround(1, false)) {
+                if (land.isIncluded(ePos) && land.get(ePos).getState() == State.HIDE) {
+                    open(ePos);
                 }
             }
 
@@ -115,15 +109,16 @@ public class Sweeper {
                     case State.OPEN -> Content.SAFE;
                     default -> null;
                 };
-            } else { // out of land
-                copyC = Content.NONE;
+                deduLand.put(ePos, new Tile(copyC, State.OPEN));
             }
-
-            deduLand.put(ePos, new Tile(copyC, State.OPEN));
         }
         
 
-        List<Pos> uPList = deduLand.keyList((Tile) -> Tile.getContent() == Content.NONE);
+        List<Pos> uPList = new ArrayList<>();
+
+        for (Pos ePos : deduLand.keySet((Tile) -> Tile.getContent() == Content.NONE)) {
+            uPList.add(ePos);
+        }
 
         int uCount = uPList.size();
 
@@ -152,7 +147,7 @@ public class Sweeper {
 
             deduLand.genDetec();
 
-            if (land.equalsOnDetecFrom(deduLand.getInner())) {
+            if (land.equalsOnDetecAt(deduLand, deduLand.getIncluded(pos.getAround(range, true)))) {
                 for (int j = 0; j < uCount; j++) {
                     Content c = byteToC.apply(cData[j]);
 
