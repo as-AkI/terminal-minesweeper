@@ -127,7 +127,7 @@ public class Sweeper {
 
         List<Pos> uPList = new ArrayList<>();
 
-        for (Pos ePos : deduLand.keySet((p) -> land.get(p).getContent() == Content.NONE)) {
+        for (Pos ePos : deduLand.keySet((p) -> deduLand.get(p).getContent() == Content.NONE)) {
             uPList.add(ePos);
         }
 
