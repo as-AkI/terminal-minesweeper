@@ -101,12 +101,10 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         for (Pos eOriginPos : keySet()) { // reset
             get(eOriginPos).setDetec(0);
         }
-        
-        for (Pos eOriginPos : keySet()) {
-            if (get(eOriginPos).getContent() == Content.MINE) {
-                for (Pos ePos : getIncluded(eOriginPos.getAround(1, true))) {
-                    get(ePos).addDetec();
-                }
+
+        for (Pos eOriginPos : keySet((pos) -> get(pos).getContent() == Content.MINE)) {
+            for (Pos ePos : getIncluded(eOriginPos.getAround(1, true))) {
+                get(ePos).addDetec();
             }
         }
     }
@@ -125,18 +123,6 @@ public class Land extends LinkedHashMap<Pos, Tile> {
 
     public long getSeed() {
         return this.SEED;
-    }
-
-    public Set<Pos> getIncluded(Set<Pos> posSet) {
-        Set<Pos> set = new LinkedHashSet<>();
-
-        for (Pos ePos : posSet) {
-            if (isIncluded(ePos)) {
-                set.add(ePos);
-            }
-        }
-
-        return set;
     }
 
     public String getAppearance(Pos pos) {
@@ -326,16 +312,26 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         return true;
     }
 
-    public Set<Pos> keySet(Predicate<Tile> condition) {
+    public Set<Pos> keySet(Predicate<Pos> condition, Set<Pos> population) {
         Set<Pos> set = new LinkedHashSet<>();
 
-        for (Pos ePos : keySet()) {
-            if (condition.test(get(ePos))) {
-                set.add(ePos);
+        for (Pos ePos : population) {
+            if (isIncluded(ePos)) {
+                if (condition.test(ePos)) {
+                    set.add(ePos);
+                }
             }
         }
 
         return set;
+    }
+
+    public Set<Pos> keySet(Predicate<Pos> condition) {
+        return keySet(condition, keySet());
+    }
+
+    public Set<Pos> getIncluded(Set<Pos> posSet) {
+        return keySet((pos) -> true, posSet);
     }
 
     public Land extract(Predicate<Tile> condition) {
@@ -354,8 +350,8 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         Land land = new Land();
         landBox lb = this.getLandBox();
 
-        for (int j = lb.minY + 1; j <= lb.maxY -1; j++) {
-            for (int i = lb.minX + 1; i <= lb.maxX -1; i++) {
+        for (int j = lb.minY + 1; j <= lb.maxY - 1; j++) {
+            for (int i = lb.minX + 1; i <= lb.maxX - 1; i++) {
                 Pos targetPos = new Pos(i, j);
                 land.put(targetPos, this.get(targetPos));
             }
@@ -367,8 +363,8 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         Land land = new Land();
         landBox lb = this.getLandBox();
 
-        for (int j = lb.minY + 1; j <= lb.maxY -1; j++) {
-            for (int i = lb.minX + 1; i <= lb.maxX -1; i++) {
+        for (int j = lb.minY + 1; j <= lb.maxY - 1; j++) {
+            for (int i = lb.minX + 1; i <= lb.maxX - 1; i++) {
                 Pos targetPos = new Pos(i, j);
                 land.put(targetPos, this.get(targetPos));
             }

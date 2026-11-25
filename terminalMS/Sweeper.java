@@ -2,6 +2,7 @@ package terminalMS;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -68,6 +69,17 @@ public class Sweeper {
                     target.setState(State.HIDE);
                     return true;
 
+                case State.OPEN:
+                    Set<Pos> posSet = land.keySet((p) -> land.get(p).getState() != State.OPEN, pos.getAround(1, false));
+
+                    if (land.get(pos).getDetec() == posSet.size()) {
+                        for (Pos ePos : posSet) {
+                            flag(ePos);
+                        }
+
+                        return true;
+                    }
+
                 default:
                     return false;
             }
@@ -112,11 +124,10 @@ public class Sweeper {
                 deduLand.put(ePos, new Tile(copyC, State.OPEN));
             }
         }
-        
 
         List<Pos> uPList = new ArrayList<>();
 
-        for (Pos ePos : deduLand.keySet((Tile) -> Tile.getContent() == Content.NONE)) {
+        for (Pos ePos : deduLand.keySet((p) -> land.get(p).getContent() == Content.NONE)) {
             uPList.add(ePos);
         }
 
@@ -191,53 +202,7 @@ public class Sweeper {
     }
 
     public boolean deduce(Pos pos) {
-        if (land.get(pos).getState() != State.OPEN) {
-            return false;
-        }
-
-        List<Pos> uList = new ArrayList<>();
-
-        int uCount = 0;
-        int fCount = 0;
-
-        for (Pos ePos : land.getIncluded(pos.getAround(1, true))) {
-            switch (land.get(ePos).getState()) {
-                case State.HIDE:
-                    uList.add(ePos);
-                    uCount++;
-                    break;
-
-                case State.FLAG:
-                    fCount++;
-                    break;
-
-                default: // OPEN
-                    break;
-            }
-        }
-
-        if (uList.size() == 0) {
-            return false;
-        }
-
-        int netDetec = land.get(pos).getDetec() - fCount;
-
-        Predicate<Pos> f = null;
-
-        if (netDetec == uCount) {
-            f = (p) -> flag(p);
-        } else if (netDetec == 0) {
-            f = (p) -> open(p);
-        }
-
-        if (f != null) {
-            for (Pos ePos : uList) {
-                f.test(ePos);
-            }
-            return true;
-        }
-
-        return false;
+        return land.get(pos).getState() == State.OPEN && (open(pos) || flag(pos));
     }
 
     public boolean deduce() {
