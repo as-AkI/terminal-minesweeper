@@ -37,7 +37,7 @@ public class Sweeper {
             aroundSafe = (target.getDetec() == 0);
         } else {
             // consider flag
-            aroundSafe = (target.getDetec() - land.count(State.FLAG, pos, 1, true) == 0);
+            aroundSafe = (target.getDetec() - land.count(State.FLAG, pos, 1, true) - 2*land.count(State.D_FLAG, pos, 1, true) == 0);
         }
 
         if (target.getContent() == Content.SAFE && aroundSafe) {
@@ -87,6 +87,25 @@ public class Sweeper {
         return false;
     }
 
+    public boolean dFlag(Pos pos) {
+        if (land.isIncluded(pos)) {
+            Tile target = land.get(pos);
+            switch (target.getState()) {
+                case State.HIDE:
+                    target.setState(State.D_FLAG);
+                    return true;
+
+                case State.D_FLAG:
+                    target.setState(State.HIDE);
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+        return false;
+    }
+
     public boolean info(Pos pos) {
         if (land.isIncluded(pos)) {
             Tile target = land.get(pos);
@@ -106,9 +125,9 @@ public class Sweeper {
     }
 
     public boolean deduce(Pos pos, int range) {
-        if (range == 1 && deduce(pos)) {
-            return true;
-        }
+        // if (range == 1 && deduce(pos)) {
+        //     return true;
+        // }
 
         Land deduLand = new Land();
 
@@ -118,6 +137,7 @@ public class Sweeper {
                 copyC = switch (land.get(ePos).getState()) {
                     case State.HIDE -> Content.NONE;
                     case State.FLAG -> Content.MINE;
+                    case State.D_FLAG -> Content.D_MINE;
                     case State.OPEN -> Content.SAFE;
                     default -> null;
                 };
@@ -144,11 +164,14 @@ public class Sweeper {
         Function<Byte, Content> byteToC = (b) -> switch (b) {
             case 0 -> Content.SAFE;
             case 1 -> Content.MINE;
+            case 2 -> Content.D_MINE;
             default -> null;
         };
 
-        for (long i = 0; i < Math.powExact(2L, uCount); i++) {
-            byte[] cData = Calc.toNAryArray(i, (byte) 2, uCount);
+        Long pattern = Calc.powLong(3L, uCount);
+
+        for (long i = 0; i < pattern; i++) {
+            byte[] cData = Calc.toNAryArray(i, (byte) 3, uCount);
 
             for (int j = 0; j < uCount; j++) {
                 Content c = byteToC.apply(cData[j]);
@@ -157,6 +180,10 @@ public class Sweeper {
             }
 
             deduLand.genDetec();
+
+            deduLand.showData();
+
+            System.out.println(" "+(i+1)+" / "+pattern);
 
             if (land.equalsOnDetecAt(deduLand, deduLand.getIncluded(pos.getAround(range, true)))) {
                 for (int j = 0; j < uCount; j++) {
@@ -186,6 +213,7 @@ public class Sweeper {
                 Predicate<Pos> f = switch (uCList.get(i)) {
                     case Content.SAFE -> ((p) -> open(p));
                     case Content.MINE -> ((p) -> flag(p));
+                    case Content.D_MINE -> ((p) -> dFlag(p));
                     case Content.NONE -> null;
                     default -> null;
                 };

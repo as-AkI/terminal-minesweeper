@@ -1,5 +1,6 @@
 package terminalMS;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -57,13 +58,12 @@ public class Land extends LinkedHashMap<Pos, Tile> {
     public void genContent(List<Integer> contentData) {
         int i = 0;
         for (Pos ePos : keySet()) {
-            get(ePos)
-                    .setState(State.HIDE)
-                    .setContent(switch (contentData.get(i)) {
-                        case 0 -> Content.SAFE;
-                        case 1 -> Content.MINE;
-                        default -> Content.NONE;
-                    });
+            get(ePos).setContent(switch (contentData.get(i)) {
+                case 0 -> Content.SAFE;
+                case 1 -> Content.MINE;
+                case 2 -> Content.D_MINE;
+                default -> Content.NONE;
+            });
 
             i++;
         }
@@ -79,10 +79,18 @@ public class Land extends LinkedHashMap<Pos, Tile> {
 
         int uCount = tCount - aroundPosSet.size();
 
+        List<Integer> elementCountList = new ArrayList<>();
+
         if (uCount < mCount) {
-            contentData = Calc.comb(tCount, mCount, random);
+            elementCountList.add(tCount-mCount);
+            elementCountList.add(mCount-1);
+            elementCountList.add(1);
+            contentData = Calc.comb(elementCountList, random);
         } else {
-            contentData = Calc.comb(uCount, mCount, random);
+            elementCountList.add(uCount-mCount);
+            elementCountList.add(mCount-1);
+            elementCountList.add(1);
+            contentData = Calc.comb(elementCountList, random);
 
             int i = 0;
             for (Pos ePos : keySet()) {
@@ -105,6 +113,12 @@ public class Land extends LinkedHashMap<Pos, Tile> {
         for (Pos eOriginPos : keySet((pos) -> get(pos).getContent() == Content.MINE)) {
             for (Pos ePos : getIncluded(eOriginPos.getAround(1, true))) {
                 get(ePos).addDetec();
+            }
+        }
+
+        for (Pos eOriginPos : keySet((pos) -> get(pos).getContent() == Content.D_MINE)) {
+            for (Pos ePos : getIncluded(eOriginPos.getAround(1, true))) {
+                get(ePos).addDetec(2);
             }
         }
     }
@@ -210,7 +224,7 @@ public class Land extends LinkedHashMap<Pos, Tile> {
     }
 
     public String getStatus() {
-        return "M:" + count(Content.MINE) + " F:" + count(State.FLAG);
+        return "M:" + (count(Content.MINE)+2*count(Content.D_MINE)) + " F:" + (count(State.FLAG)+2*count(State.D_FLAG));
     }
 
     public int count(Predicate<Tile> condition, Set<Pos> posSet) {
@@ -279,6 +293,8 @@ public class Land extends LinkedHashMap<Pos, Tile> {
             if (target.getState() == State.OPEN) {
                 switch (target.getContent()) {
                     case Content.MINE:
+                        return Event.FAIL;
+                    case Content.D_MINE:
                         return Event.FAIL;
                     case Content.SAFE:
                         openSafe++;

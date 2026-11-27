@@ -22,10 +22,6 @@ public class Calc {
         return numeral;
     }
 
-    private static Random genRandom() {
-        return new Random();
-    }
-
     public static long powLong(long l, int e) {
         if (e < 0) {
             throw new IllegalArgumentException("e:" + e + " is smaller than 0 !");
@@ -65,10 +61,6 @@ public class Calc {
         return list;
     }
 
-    public static List<Integer> comb(List<Integer> elementCountList) {
-        return comb(elementCountList, genRandom());
-    }
-
     public static List<Integer> comb(int n, int r, Random random) {
         if (r > n) {
             throw new IllegalArgumentException("r:" + r + " is larger than n:" + n + " !");
@@ -79,10 +71,6 @@ public class Calc {
         list.add(r);
 
         return comb(list, random);
-    }
-
-    public static List<Integer> comb(int n, int r) {
-        return comb(n, r, genRandom());
     }
 
     public static String toNAry(long value, List<Character> numeral) {

@@ -30,6 +30,7 @@ public class CommandManager {
         FIX,
         OPEN("o"),
         FLAG("f"),
+        D_FLAG("ff"),
         DEDUCE("d"),
         INFO,
         END;
@@ -89,6 +90,7 @@ public class CommandManager {
                 case Command.FIX -> execute(() -> fixCommand(Command.NONE),  (p0) -> fixCommand(convertCommand(p0)), null, command, paramList);
                 case Command.OPEN -> executeAt((pos) -> sweeper.open(pos), command, paramList);
                 case Command.FLAG -> executeAt((pos) -> sweeper.flag(pos), command, paramList);
+                case Command.D_FLAG -> executeAt((pos) -> sweeper.dFlag(pos), command, paramList);
                 case Command.DEDUCE -> executeAt(() -> sweeper.deduce(), (pos) -> sweeper.deduce(pos, 1), command, paramList);
                 case Command.INFO -> executeAt(() -> sweeper.info(), (pos) -> sweeper.info(pos), command, paramList);
                 case Command.END -> end(paramList);

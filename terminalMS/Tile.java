@@ -11,7 +11,8 @@ public class Tile {
     public enum Content {
         NONE(),
         SAFE(),
-        MINE(ANSI.WHITE_B.code()+" M"+ANSI.RESET.code());
+        MINE(ANSI.WHITE_B.code()+" M"+ANSI.RESET.code()),
+        D_MINE(ANSI.WHITE_B.code()+"MM"+ANSI.RESET.code());
 
         private final String icon;
 
@@ -31,7 +32,8 @@ public class Tile {
         NONE(),
         OPEN(),
         HIDE(),
-        FLAG(ANSI.BLACK_B.code()+" F"+ANSI.RESET.code());
+        FLAG(ANSI.BLACK_B.code()+" F"+ANSI.RESET.code()),
+        D_FLAG(ANSI.BLACK_B.code()+"FF"+ANSI.RESET.code());
 
         private final String icon;
 
