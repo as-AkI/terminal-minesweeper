@@ -1,7 +1,6 @@
 package terminalMS;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
@@ -40,37 +39,55 @@ public class Calc {
         return result;
     }
 
-    public static List<Integer> comb(List<Integer> elementCountList, Random random) {
-        List<Integer> list = new ArrayList<>();
-
-        int n = 0;
-
-        for (int i = 0; i < elementCountList.size(); i++) {
-            int targetValue = elementCountList.get(i);
-
-            for (int j = 0; j < targetValue; j++) {
-                list.add(i);
-            }
-
-            n += targetValue;
+    public static long permutation(int n, int r) {
+        if (n < 0) {
+            throw new IllegalArgumentException("n:" + n + " is smaller than 0 !");
         }
 
-        for (int i = 0; i < list.size(); i++) {
-            Collections.swap(list, i, random.nextInt(0, n));
-        }
-        return list;
-    }
-
-    public static List<Integer> comb(int n, int r, Random random) {
         if (r > n) {
             throw new IllegalArgumentException("r:" + r + " is larger than n:" + n + " !");
         }
 
-        List<Integer> list = new ArrayList<>();
-        list.add(n - r);
-        list.add(r);
+        long re = 1;
 
-        return comb(list, random);
+        for (int i = n - r + 1; i <= n; i++) {
+            re *= i;
+        }
+
+        return re;
+    }
+
+    public static long factorial(int n) {
+        return permutation(n, n);
+    }
+
+    public static long combination(int n, int r) {
+        return permutation(n, r) / factorial(r);
+    }
+
+    public static List<Integer> compose(List<Integer> elementCountList, Random random) {
+        List<Integer> availableEList = new ArrayList<>(1);
+
+        for (int i = 0; i < elementCountList.size(); i++) {
+            for (int j = 0; j < elementCountList.get(i); j++) {
+                availableEList.add(i);
+            }
+        }
+
+        int aCount = availableEList.size();
+
+        List<Integer> list = new ArrayList<>(aCount);
+
+        while (aCount > 0) {
+            int r = random.nextInt(0, aCount);
+
+            list.add(availableEList.get(r));
+            availableEList.remove(r);
+
+            aCount = availableEList.size();
+        }
+
+        return list;
     }
 
     public static String toNAry(long value, List<Character> numeral) {
@@ -153,6 +170,143 @@ public class Calc {
     }
 
     public static int fromSTNumeral(char sT) {
-        return (int)fromNAry(String.valueOf(sT), sTNumeral);
+        return (int) fromNAry(String.valueOf(sT), sTNumeral);
+    }
+
+    public static List<Integer> permute(long index, List<Integer> elementCountList, int length, boolean disposable) {
+        List<Integer> availableEList = new ArrayList<>(1);
+        for (int i = 0; i < elementCountList.size(); i++) {
+            for (int j = 0; j < elementCountList.get(i); j++) {
+                availableEList.add(i);
+            }
+        }
+
+        List<Integer> list = new ArrayList<>(length);
+
+        for (int i = 0; i < length; i++) {
+            int size = availableEList.size();
+            if (size > 0) {
+                int rIndex = ((int) (index % size));
+
+                list.add(availableEList.get(rIndex));
+                if (disposable) {
+                    availableEList.remove(rIndex);
+                }
+
+                index /= size;
+            } else {
+                list.add(0);
+            }
+        }
+
+        return list;
+    }
+
+    public static List<Boolean> choose(List<Boolean> list, long index, int n, int r) {
+        if (index < 0) {
+            throw new IndexOutOfBoundsException("index:" + index + " is smaller than 0 !");
+        }
+        if (index >= combination(n, r)) {
+            throw new IndexOutOfBoundsException(
+                    "index:" + index + " is larger than nCr - 1:" + (combination(n, r) - 1) + " !");
+        }
+        if (r < 0) {
+            throw new IllegalArgumentException("r:" + r + " is smaller than 0 !");
+        }
+        if (r > n) {
+            throw new IllegalArgumentException("r:" + r + " is larger than n:" + n + " !");
+        }
+
+        if (r > 0) {
+            long nextIndex = index;
+            int addECount = 1;
+
+            for (int i = 1; i <= n - r; i++) {
+                long c = combination(n - i, r - 1);
+                if (nextIndex >= c) {
+                    nextIndex -= c;
+                    addECount++;
+                } else {
+                    break;
+                }
+            }
+
+            // if addECount = 3, add {f, f, t}
+            for (int i = 1; i < addECount; i++) {
+                list.add(false);
+            }
+            list.add(true);
+
+            return choose(list, nextIndex, n - addECount, r - 1);
+        } else {
+            for (int i = 0; i < n; i++) {
+                list.add(false);
+            }
+            return list;
+        }
+    }
+
+    public static List<Boolean> choose(long index, int n, int r) {
+        return choose(new ArrayList<>(1), index, n, r);
+    }
+
+    public static int[] rearrange(long index, int[] elementCounts) {
+        int eSize = elementCounts.length;
+
+        int[] eSum = new int[eSize];
+        int sum = 0;
+        for (int i = eSize - 1; i >= 0; i--) {
+            sum += elementCounts[i];
+            eSum[i] = sum;
+        }
+
+        int[] ar = new int[sum];
+        for (int i = 0; i < sum; i++) {
+            ar[i] = -1;
+        }
+
+        int cI;
+        List<Boolean> cList;
+        long classSize = 1;
+
+        for (int i = 0; i < eSize; i++) {
+            classSize *= combination(eSum[i], elementCounts[i]);
+        }
+
+        for (int i = 0; i < eSize; i++) {
+            classSize /= combination(eSum[i], elementCounts[i]);
+            cList = choose(index / classSize, eSum[i], elementCounts[i]);
+            cI = 0;
+            for (int j = 0; j < sum; j++) {
+                if (ar[j] == -1) {
+                    if (cList.get(cI)) {
+                        ar[j] = i;
+                    }
+                    cI++;
+                }
+            }
+            index %= classSize;
+        }
+
+        return ar;
+    }
+
+    public static long patternOfRearrange(int[] elementCounts) {
+        int eSize = elementCounts.length;
+        
+        int[] classSizes = new int[eSize];
+        int sum = 0;
+        for (int i = eSize - 1; i >= 0; i--) {
+            sum += elementCounts[i];
+            classSizes[i] = sum;
+        }
+
+        long r = 1;
+
+        for (int i = 0; i < eSize; i++) {
+            r *= combination(classSizes[i], elementCounts[i]);
+        }
+
+        return r;
     }
 }
