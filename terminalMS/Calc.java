@@ -28,11 +28,11 @@ public class Calc {
 
         long result = 1;
         for (int i = 0; i < e; i++) {
-            long tmp = result;
             result *= l;
 
-            if (result / tmp != l) {
-                throw new IndexOutOfBoundsException("result overflows !");
+            // tmp
+            if (Long.MAX_VALUE / result < l) {
+                System.err.println("powLong: " + l + "^" + e + " overflow");
             }
         }
 
@@ -52,6 +52,11 @@ public class Calc {
 
         for (int i = n - r + 1; i <= n; i++) {
             re *= i;
+
+            // tmp
+            if (Long.MAX_VALUE / i < re) {
+                System.err.println("permutation: " + n + "P" + r + " overflow");
+            }
         }
 
         return re;
@@ -62,6 +67,9 @@ public class Calc {
     }
 
     public static long combination(int n, int r) {
+        if (r > n / 2) {
+            return combination(n, n - r);
+        }
         return permutation(n, r) / factorial(r);
     }
 
@@ -250,33 +258,19 @@ public class Calc {
         return choose(new ArrayList<>(1), index, n, r);
     }
 
-    public static int[] rearrange(long index, int[] elementCounts) {
-        int eSize = elementCounts.length;
-
-        int[] eSum = new int[eSize];
-        int sum = 0;
-        for (int i = eSize - 1; i >= 0; i--) {
-            sum += elementCounts[i];
-            eSum[i] = sum;
-        }
+    public static int[] rearrange(long index, int[] elementCounts, int[] eSum, long pattern) {
+        int sum = eSum[0];
+        long classSize = pattern;
 
         int[] ar = new int[sum];
         for (int i = 0; i < sum; i++) {
             ar[i] = -1;
         }
 
-        int cI;
-        List<Boolean> cList;
-        long classSize = 1;
-
-        for (int i = 0; i < eSize; i++) {
-            classSize *= combination(eSum[i], elementCounts[i]);
-        }
-
-        for (int i = 0; i < eSize; i++) {
+        for (int i = 0; i < elementCounts.length; i++) {
             classSize /= combination(eSum[i], elementCounts[i]);
-            cList = choose(index / classSize, eSum[i], elementCounts[i]);
-            cI = 0;
+            List<Boolean> cList = choose(index / classSize, eSum[i], elementCounts[i]);
+            int cI = 0;
             for (int j = 0; j < sum; j++) {
                 if (ar[j] == -1) {
                     if (cList.get(cI)) {
@@ -291,20 +285,85 @@ public class Calc {
         return ar;
     }
 
-    public static long patternOfRearrange(int[] elementCounts) {
-        int eSize = elementCounts.length;
-        
-        int[] classSizes = new int[eSize];
-        int sum = 0;
-        for (int i = eSize - 1; i >= 0; i--) {
-            sum += elementCounts[i];
-            classSizes[i] = sum;
-        }
+    public static int[] rearrange(long index, int[] elementCounts) {
+        int[] eSum = reverse(getCumulative(reverse(elementCounts))); // {a, b, c} -> {a+b+c, b+c, c}
 
+        return rearrange(index, elementCounts, eSum, patternOfRearrange(elementCounts, eSum));
+    }
+
+    public static long patternOfRearrange(int[] elementCounts, int[] eSum) {
         long r = 1;
 
-        for (int i = 0; i < eSize; i++) {
-            r *= combination(classSizes[i], elementCounts[i]);
+        for (int i = 0; i < elementCounts.length; i++) {
+            r *= combination(eSum[i], elementCounts[i]);
+
+            // tmp
+            if (Long.MAX_VALUE / combination(eSum[i], elementCounts[i]) < r) {
+                System.err.println("patternOfRearrange: overflow");
+            }
+        }
+
+        return r;
+    }
+
+    public static long patternOfRearrange(int[] elementCounts) {
+        int[] eSum = reverse(getCumulative(reverse(elementCounts))); // {a, b, c} -> {a+b+c, b+c, c}
+
+        return patternOfRearrange(elementCounts, eSum);
+    }
+
+    public static int[] getCumulative(int[] ar) {
+        int[] r = new int[ar.length];
+
+        int sum = 0;
+        for (int i = 0; i < r.length; i++) {
+            sum += ar[i];
+            r[i] = sum;
+        }
+
+        return r;
+    }
+
+    public static int[] reverse(int[] ar) {
+        int[] r = new int[ar.length];
+
+        for (int i = 0; i < r.length; i++) {
+            r[i] = ar[ar.length - 1 - i];
+        }
+
+        return r;
+    }
+
+    // def {[n: 3, eC: {4, 2, 1, 1}]} 11 = 3+4+3+1
+    // i=0 {0, [n: 3, eC: {2, 1, 1}]} 3 = 1+2
+    // j=0 {0, 1, [n: 2, eC: {1, 1}]} 1 = 1
+    // k=0 {0, 1, 1, [n: 1, eC: {1}]} 1
+    // j=1 {0, 2, [n: 1, eC: {1, 1}]} 2 = 1+1
+    // k=0 {0, 2, 1, [n: 1, eC: {1}]} 1
+    // k=1 {0, 2, 0, [n: 0, eC: {1}]} 1
+    // i=1 {1, [n: 2, eC: {2, 1, 1}]} 4 = 1+2+1
+    // ...
+    // i=2 {2, [n: 1, eC: {2, 1, 1}]} 3 = 2+1
+    // ...
+    // i=3 {3, [n: 0, eC: {2, 1, 1}]} 1 = 1
+    // ...
+    public static int patternOfChoise(int n, List<Integer> elementCountList) {
+        List<Integer> list = new ArrayList<>(elementCountList);
+        int f = list.getFirst();
+
+        if (list.size() == 1) {
+            if (f < n) {
+                return 0;
+            }
+            return 1;
+        }
+
+        list.removeFirst();
+
+        int r = 0;
+
+        for (int i = 0; i <= f && i <= n; i++) {
+            r += patternOfChoise(n - i, list);
         }
 
         return r;
