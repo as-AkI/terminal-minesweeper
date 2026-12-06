@@ -138,10 +138,7 @@ public class Tile {
             case 6 -> ANSI.BLUE_HI_B;
             case 7 -> ANSI.BLACK_HI_B;
             case 8 -> ANSI.WHITE_HI_B;
-            default -> {
-                System.err.println("Tile: not in range!" + "(" + n + "∈[0,8])");
-                yield ANSI.WHITE;
-            }
+            default -> ANSI.WHITE;
         };
 
         return color.code()+" "+n+ANSI.RESET.code();

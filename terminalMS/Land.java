@@ -72,25 +72,25 @@ public class Land extends LinkedHashMap<Pos, Tile> {
 
     public List<Integer> genContentData(Pos startPos) {
         int mCount = this.startMineCount;
-        List<Integer> contentData;
+        List<Integer> contentData = new ArrayList<>();
         Set<Pos> aroundPosSet = getIncluded(startPos.getAround(1, true));
 
         int tCount = keySet().size();
 
         int uCount = tCount - aroundPosSet.size();
 
-        List<Integer> elementCountList = new ArrayList<>();
+        List<Integer> elementCountList = new ArrayList<>(3);
 
         if (uCount < mCount) {
             elementCountList.add(tCount-mCount);
             elementCountList.add(mCount-1);
             elementCountList.add(1);
-            contentData = Calc.comb(elementCountList, random);
+            contentData = Calc.compose(elementCountList, random);
         } else {
             elementCountList.add(uCount-mCount);
             elementCountList.add(mCount-1);
             elementCountList.add(1);
-            contentData = Calc.comb(elementCountList, random);
+            contentData = Calc.compose(elementCountList, random);
 
             int i = 0;
             for (Pos ePos : keySet()) {

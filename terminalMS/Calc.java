@@ -1,6 +1,7 @@
 package terminalMS;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
@@ -82,15 +83,15 @@ public class Calc {
             }
         }
 
+        Collections.shuffle(availableEList, random);
+
         int aCount = availableEList.size();
 
         List<Integer> list = new ArrayList<>(aCount);
 
         while (aCount > 0) {
-            int r = random.nextInt(0, aCount);
-
-            list.add(availableEList.get(r));
-            availableEList.remove(r);
+            list.add(availableEList.getLast());
+            availableEList.removeLast();
 
             aCount = availableEList.size();
         }
@@ -181,50 +182,90 @@ public class Calc {
         return (int) fromNAry(String.valueOf(sT), sTNumeral);
     }
 
-    public static List<Integer> permute(long index, List<Integer> elementCountList, int length, boolean disposable) {
-        List<Integer> availableEList = new ArrayList<>(1);
-        for (int i = 0; i < elementCountList.size(); i++) {
-            for (int j = 0; j < elementCountList.get(i); j++) {
-                availableEList.add(i);
-            }
-        }
+    // {[n: 3, eC: {4, 2, 1, 1}]} 11 = 3+4+3+1
+    // i=0 {0, [n: 3, eC: {2, 1, 1}]} 3 = 1+2
+    // i=0 j=0 {0, 1, [n: 2, eC: {1, 1}]} 1 = 1
+    // i=0 j=0 k=0 {0, 1, 1, [n: 1, eC: {1}]} 1
+    // i=0 j=1 {0, 2, [n: 1, eC: {1, 1}]} 2 = 1+1
+    // i=0 j=1 k=0 {0, 2, 1, [n: 1, eC: {1}]} 1
+    // i=0 j=2 k=1 {0, 2, 0, [n: 0, eC: {1}]} 1
+    // i=1 {1, [n: 2, eC: {2, 1, 1}]} 4 = 1+2+1
+    // ...
+    // i=2 {2, [n: 1, eC: {2, 1, 1}]} 3 = 2+1
+    // ...
+    // i=3 {3, [n: 0, eC: {2, 1, 1}]} 1 = 1
+    // ...
+    private static List<Integer> choose(long index, List<Integer> elementCountList, int r, List<Integer> decidedList) {
+        long nextIndex = index;
+        List<Integer> nECList = new ArrayList<>(elementCountList);
+        List<Integer> nDList = new ArrayList<>(decidedList);
+        int f = nECList.getFirst();
+        nECList.removeFirst();
 
-        List<Integer> list = new ArrayList<>(length);
-
-        for (int i = 0; i < length; i++) {
-            int size = availableEList.size();
-            if (size > 0) {
-                int rIndex = ((int) (index % size));
-
-                list.add(availableEList.get(rIndex));
-                if (disposable) {
-                    availableEList.remove(rIndex);
+        if (nECList.size() > 0) {
+            for (int i = 0; i <= f && i <= r; i++) {
+                long p = patternOfChoose(nECList, r - i);
+                if (nextIndex >= p) {
+                    nextIndex -= p;
+                } else {
+                    nDList.add(i);
+                    return choose(nextIndex, nECList, r - i, nDList);
                 }
-
-                index /= size;
-            } else {
-                list.add(0);
             }
         }
 
-        return list;
+        // if nECList.size() == 0
+        nDList.add(r);
+        return nDList;
     }
 
-    public static List<Boolean> choose(List<Boolean> list, long index, int n, int r) {
-        if (index < 0) {
-            throw new IndexOutOfBoundsException("index:" + index + " is smaller than 0 !");
-        }
-        if (index >= combination(n, r)) {
-            throw new IndexOutOfBoundsException(
-                    "index:" + index + " is larger than nCr - 1:" + (combination(n, r) - 1) + " !");
-        }
-        if (r < 0) {
-            throw new IllegalArgumentException("r:" + r + " is smaller than 0 !");
-        }
-        if (r > n) {
-            throw new IllegalArgumentException("r:" + r + " is larger than n:" + n + " !");
+    public static List<Integer> choose(long index, List<Integer> elementCountList, int r) {
+        int n = 0;
+        for (int i = 0; i < elementCountList.size(); i++) {
+            n += elementCountList.get(i);
         }
 
+        if (index < 0) {
+            throw new IndexOutOfBoundsException("index:" + index + " is smaller than 0");
+        }
+        long p = patternOfChoose(elementCountList, r);
+        if (index >= p) {
+            throw new IndexOutOfBoundsException(
+                    "index:" + index + " is larger than pattern - 1:" + (p - 1));
+        }
+
+        if (r < 0) {
+            throw new IllegalArgumentException("r:" + r + " is smaller than 0");
+        }
+        if (r > n) {
+            throw new IllegalArgumentException("r:" + r + " is larger than elementCountList.size():" + n);
+        }
+
+        return choose(index, elementCountList, r, new ArrayList<>(0));
+    }
+
+    public static long patternOfChoose(List<Integer> elementCountList, int r) {
+        List<Integer> nextList = new ArrayList<>(elementCountList);
+        int l = nextList.getFirst();
+        nextList.removeFirst();
+
+        if (nextList.size() == 0) {
+            if (l < r) {
+                return 0;
+            }
+            return 1;
+        }
+
+        long sum = 0;
+
+        for (int i = 0; i <= l && i <= r; i++) {
+            sum += patternOfChoose(nextList, r - i);
+        }
+
+        return sum;
+    }
+
+    private static List<Boolean> choose(long index, int n, int r, List<Boolean> decidedList) {
         if (r > 0) {
             long nextIndex = index;
             int addECount = 1;
@@ -241,40 +282,55 @@ public class Calc {
 
             // if addECount = 3, add {f, f, t}
             for (int i = 1; i < addECount; i++) {
-                list.add(false);
+                decidedList.add(false);
             }
-            list.add(true);
+            decidedList.add(true);
 
-            return choose(list, nextIndex, n - addECount, r - 1);
+            return choose(nextIndex, n - addECount, r - 1, decidedList);
         } else {
             for (int i = 0; i < n; i++) {
-                list.add(false);
+                decidedList.add(false);
             }
-            return list;
+            return decidedList;
         }
     }
 
     public static List<Boolean> choose(long index, int n, int r) {
-        return choose(new ArrayList<>(1), index, n, r);
-    }
-
-    public static int[] rearrange(long index, int[] elementCounts, int[] eSum, long pattern) {
-        int sum = eSum[0];
-        long classSize = pattern;
-
-        int[] ar = new int[sum];
-        for (int i = 0; i < sum; i++) {
-            ar[i] = -1;
+        if (index < 0) {
+            throw new IndexOutOfBoundsException("index:" + index + " is smaller than 0");
+        }
+        if (index >= combination(n, r)) {
+            throw new IndexOutOfBoundsException(
+                    "index:" + index + " is larger than nCr - 1:" + (combination(n, r) - 1));
+        }
+        if (r < 0) {
+            throw new IllegalArgumentException("r:" + r + " is smaller than 0 !");
+        }
+        if (r > n) {
+            throw new IllegalArgumentException("r:" + r + " is larger than n:" + n + " !");
         }
 
-        for (int i = 0; i < elementCounts.length; i++) {
-            classSize /= combination(eSum[i], elementCounts[i]);
-            List<Boolean> cList = choose(index / classSize, eSum[i], elementCounts[i]);
+        return choose(index, n, r, new ArrayList<>(0));
+    }
+
+    // TODO: cashe eSum and pattern
+    private static List<Integer> rearrange(long index, List<Integer> elementCountList, List<Integer> eSum, long pattern) {
+        int sum = eSum.getFirst();
+        long classSize = pattern;
+
+        List<Integer> r = new ArrayList<>(sum);
+        for (int i = 0; i < sum; i++) {
+            r.add(-1);
+        }
+
+        for (int i = 0; i < elementCountList.size(); i++) {
+            classSize /= combination(eSum.get(i), elementCountList.get(i));
+            List<Boolean> cList = choose(index / classSize, eSum.get(i), elementCountList.get(i));
             int cI = 0;
             for (int j = 0; j < sum; j++) {
-                if (ar[j] == -1) {
+                if (r.get(j) == -1) {
                     if (cList.get(cI)) {
-                        ar[j] = i;
+                        r.set(j, i);
                     }
                     cI++;
                 }
@@ -282,23 +338,23 @@ public class Calc {
             index %= classSize;
         }
 
-        return ar;
+        return r;
     }
 
-    public static int[] rearrange(long index, int[] elementCounts) {
-        int[] eSum = reverse(getCumulative(reverse(elementCounts))); // {a, b, c} -> {a+b+c, b+c, c}
+    public static List<Integer> rearrange(long index, List<Integer> elementCountList) {
+        List<Integer> eSum = getCumulative(elementCountList.reversed()).reversed(); // {a, b, c} -> {a+b+c, b+c, c}
 
-        return rearrange(index, elementCounts, eSum, patternOfRearrange(elementCounts, eSum));
+        return rearrange(index, elementCountList, eSum, patternOfRearrange(elementCountList, eSum));
     }
 
-    public static long patternOfRearrange(int[] elementCounts, int[] eSum) {
+    public static long patternOfRearrange(List<Integer> elementCountList, List<Integer> eSum) {
         long r = 1;
 
-        for (int i = 0; i < elementCounts.length; i++) {
-            r *= combination(eSum[i], elementCounts[i]);
+        for (int i = 0; i < elementCountList.size(); i++) {
+            r *= combination(eSum.get(i), elementCountList.get(i));
 
             // tmp
-            if (Long.MAX_VALUE / combination(eSum[i], elementCounts[i]) < r) {
+            if (Long.MAX_VALUE / combination(eSum.get(i), elementCountList.get(i)) < r) {
                 System.err.println("patternOfRearrange: overflow");
             }
         }
@@ -306,64 +362,20 @@ public class Calc {
         return r;
     }
 
-    public static long patternOfRearrange(int[] elementCounts) {
-        int[] eSum = reverse(getCumulative(reverse(elementCounts))); // {a, b, c} -> {a+b+c, b+c, c}
+    public static long patternOfRearrange(List<Integer> elementCountList) {
+        List<Integer> eSum = getCumulative(elementCountList.reversed()).reversed(); // {a, b, c} -> {a+b+c, b+c, c}
 
-        return patternOfRearrange(elementCounts, eSum);
+        return patternOfRearrange(elementCountList, eSum);
     }
 
-    public static int[] getCumulative(int[] ar) {
-        int[] r = new int[ar.length];
+    public static List<Integer> getCumulative(List<Integer> list) {
+        int size = list.size();
+        List<Integer> r = new ArrayList<>(size);
 
         int sum = 0;
-        for (int i = 0; i < r.length; i++) {
-            sum += ar[i];
-            r[i] = sum;
-        }
-
-        return r;
-    }
-
-    public static int[] reverse(int[] ar) {
-        int[] r = new int[ar.length];
-
-        for (int i = 0; i < r.length; i++) {
-            r[i] = ar[ar.length - 1 - i];
-        }
-
-        return r;
-    }
-
-    // def {[n: 3, eC: {4, 2, 1, 1}]} 11 = 3+4+3+1
-    // i=0 {0, [n: 3, eC: {2, 1, 1}]} 3 = 1+2
-    // j=0 {0, 1, [n: 2, eC: {1, 1}]} 1 = 1
-    // k=0 {0, 1, 1, [n: 1, eC: {1}]} 1
-    // j=1 {0, 2, [n: 1, eC: {1, 1}]} 2 = 1+1
-    // k=0 {0, 2, 1, [n: 1, eC: {1}]} 1
-    // k=1 {0, 2, 0, [n: 0, eC: {1}]} 1
-    // i=1 {1, [n: 2, eC: {2, 1, 1}]} 4 = 1+2+1
-    // ...
-    // i=2 {2, [n: 1, eC: {2, 1, 1}]} 3 = 2+1
-    // ...
-    // i=3 {3, [n: 0, eC: {2, 1, 1}]} 1 = 1
-    // ...
-    public static int patternOfChoise(int n, List<Integer> elementCountList) {
-        List<Integer> list = new ArrayList<>(elementCountList);
-        int f = list.getFirst();
-
-        if (list.size() == 1) {
-            if (f < n) {
-                return 0;
-            }
-            return 1;
-        }
-
-        list.removeFirst();
-
-        int r = 0;
-
-        for (int i = 0; i <= f && i <= n; i++) {
-            r += patternOfChoise(n - i, list);
+        for (int i = 0; i < size; i++) {
+            sum += list.get(i);
+            r.add(sum);
         }
 
         return r;

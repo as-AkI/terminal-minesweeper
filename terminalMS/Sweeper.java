@@ -37,7 +37,8 @@ public class Sweeper {
             aroundSafe = (target.getDetec() == 0);
         } else {
             // consider flag
-            aroundSafe = (target.getDetec() - land.count(State.FLAG, pos, 1, true) - 2*land.count(State.D_FLAG, pos, 1, true) == 0);
+            aroundSafe = (target.getDetec() - land.count(State.FLAG, pos, 1, true)
+                    - 2 * land.count(State.D_FLAG, pos, 1, true) == 0);
         }
 
         if (target.getContent() == Content.SAFE && aroundSafe) {
@@ -126,7 +127,7 @@ public class Sweeper {
 
     public boolean deduce(Pos pos, int range) {
         // if (range == 1 && deduce(pos)) {
-        //     return true;
+        // return true;
         // }
 
         Land deduLand = new Land();
@@ -161,42 +162,57 @@ public class Sweeper {
 
         boolean uCListInitialized = false;
 
-        Function<Byte, Content> byteToC = (b) -> switch (b) {
+        Function<Integer, Content> toC = (b) -> switch (b) {
             case 0 -> Content.SAFE;
             case 1 -> Content.MINE;
             case 2 -> Content.D_MINE;
             default -> null;
         };
 
-        Long pattern = Calc.powLong(3L, uCount);
+        List<Integer> elementCountList = new ArrayList<>(3);
 
-        for (long i = 0; i < pattern; i++) {
-            byte[] cData = Calc.toNAryArray(i, (byte) 3, uCount);
+        elementCountList.add(uCount); // safe
+        elementCountList.add(
+                land.count(Content.MINE) + 2 * land.count(Content.D_MINE)
+                        - land.count(State.FLAG) - 2 * land.count(State.D_FLAG)); // mine
+        // TODO: hardcoded
+        elementCountList.add(1); // dMine
 
-            for (int j = 0; j < uCount; j++) {
-                Content c = byteToC.apply(cData[j]);
+        for (int i = 0; i < Calc.patternOfChoose(elementCountList, uCount); i++) {
+            List<Integer> chosenList = Calc.choose(i, elementCountList, uCount);
+            for (int j = 0; j < Calc.patternOfRearrange(chosenList); j++) {
+                List<Integer> cData = Calc.rearrange(j, chosenList);
 
-                deduLand.put(uPList.get(j), new Tile(c, State.OPEN));
-            }
+                for (int k = 0; k < uCount; k++) {
+                    Content c = toC.apply(cData.get(k));
 
-            deduLand.genDetec();
-
-            deduLand.showData();
-
-            System.out.println(" "+(i+1)+" / "+pattern);
-
-            if (land.equalsOnDetecAt(deduLand, deduLand.getIncluded(pos.getAround(range, true)))) {
-                for (int j = 0; j < uCount; j++) {
-                    Content c = byteToC.apply(cData[j]);
-
-                    if (!uCListInitialized) {
-                        uCList.add(j, c);
-                    } else if (c != uCList.get(j)) {
-                        uCList.set(j, Content.NONE);
-                    }
+                    deduLand.put(uPList.get(k), new Tile(c, State.OPEN));
                 }
 
-                uCListInitialized = true;
+                deduLand.genDetec();
+
+                deduLand.showData();
+
+                // System.out.println("(" + i + ", " + j + "): "
+                // + "(" + Calc.patternOfChoose(elementCountList, uCount) + ", " +
+                // Calc.patternOfRearrange(chosenList) + ")");
+
+                if (land.equalsOnDetecAt(deduLand, deduLand.getIncluded(pos.getAround(range, true)))) {
+                    for (int l = 0; l < uCount; l++) {
+                        Content c = toC.apply(cData.get(l));
+
+                        if (!uCListInitialized) {
+                            uCList.add(l, c);
+                        } else if (c != uCList.get(l)) {
+                            uCList.set(l, Content.NONE);
+                        }
+                    }
+
+                    System.out.println("yes");
+
+                    uCListInitialized = true;
+                }
+
             }
         }
 
